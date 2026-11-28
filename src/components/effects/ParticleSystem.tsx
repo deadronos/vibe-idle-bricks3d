@@ -138,10 +138,10 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
   ];
 
   return (
-    <instancedMesh ref={meshRef} args={instancedArgs}>
+    <instancedMesh ref={meshRef} args={instancedArgs} frustumCulled={false}>
       <boxGeometry args={[1, 1, 1]} />
       <meshStandardMaterial
-        vertexColors
+        color="#ffffff"
         toneMapped={false}
         emissive="#ffffff"
         emissiveIntensity={2}

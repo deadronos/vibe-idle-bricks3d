@@ -63,6 +63,8 @@ export function BallsInstanced({
       meshRef.current.count = count;
     }
 
+    const hadInstanceColor = meshRef.current.instanceColor !== null;
+
     // Direct assignment loop - O(count) with no allocations
     for (let i = 0; i < count; i++) {
       const s = states[i];
@@ -73,16 +75,17 @@ export function BallsInstanced({
 
       meshRef.current.setMatrixAt(i, tmpMat);
 
-      const color = ballColors.get(s.id);
-      if (color !== undefined) {
-        meshRef.current.setColorAt(i, tmpColor.set(color));
-      }
+      const color = ballColors.get(s.id) ?? '#ffffff';
+      meshRef.current.setColorAt(i, tmpColor.set(color));
     }
 
     if (count > 0) {
       meshRef.current.instanceMatrix.needsUpdate = true;
       if (meshRef.current.instanceColor) {
         meshRef.current.instanceColor.needsUpdate = true;
+        if (!hadInstanceColor && !Array.isArray(meshRef.current.material)) {
+          meshRef.current.material.needsUpdate = true;
+        }
       }
     }
   });
@@ -96,9 +99,10 @@ export function BallsInstanced({
         maxInstances,
       ]}
       castShadow={computedQuality !== 'low'}
+      frustumCulled={false}
     >
       <sphereGeometry args={[1, segments, segments]} />
-      <meshStandardMaterial vertexColors />
+      <meshStandardMaterial color="#ffffff" metalness={0.8} roughness={0.2} />
     </instancedMesh>
   );
 }

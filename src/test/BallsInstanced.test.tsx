@@ -92,15 +92,16 @@ describe('BallsInstanced', () => {
     expect(scale.z).toBeCloseTo(0.4);
   });
 
-  it('applies each ball color to its instance by ball id', () => {
+  it('applies each ball color to its instance by ball id without vertexColors', () => {
     const element = renderBalls();
     const material = element.props.children[1] as ReactElement<{
       color?: string;
       vertexColors?: boolean;
     }>;
 
-    expect(material.props.color).toBeUndefined();
-    expect(material.props.vertexColors).toBe(true);
+    expect(element.props.frustumCulled).toBe(false);
+    expect(material.props.color).toBe('#ffffff');
+    expect(material.props.vertexColors).toBeUndefined();
     expect(mesh.instanceColor).not.toBeNull();
     expect(mesh.instanceColor?.version).toBe(1);
 
