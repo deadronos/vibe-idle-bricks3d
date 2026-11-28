@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — synthesized audio with gesture-based autoplay unlock
+
+- Symptom: `settings.enableSound` was persisted and exposed in settings, but no sound engine consumed gameplay events.
+- Fix: add a small Web Audio synthesizer outside the deferred 3D scene, create/resume its `AudioContext` only from enabled user interactions, and synthesize bus-driven brick, critical, upgrade, and wave effects. Brick-hit pitch follows the store combo multiplier; progression events carry no spatial payload.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/SoundEffects.test.tsx` covers settings, delayed/rejected autoplay resume, combo pitch, all effect sounds, and cleanup; progression tests verify purchase/wave events fire only for successful actions.
+
 ## 2026-11-28 — time-based brick hit combos
 
 - Symptom: `applyHits` only updated combo state when at least two bricks were hit in one frame, so a single-ball game could never start a combo.

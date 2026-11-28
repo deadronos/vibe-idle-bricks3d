@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
-import { effectBus, type EffectEvent } from '../../systems/EffectEventBus';
+import { effectBus, type EffectEvent, type SpatialEffectEvent } from '../../systems/EffectEventBus';
 
 interface FloatingTextMesh extends THREE.Mesh {
   text: string;
@@ -38,7 +38,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 function spawnFloatingText(
   items: FloatingTextItem[],
   nextId: { current: number },
-  event: EffectEvent
+  event: SpatialEffectEvent
 ) {
   const amount = event.amount;
   if (!amount || amount <= 0) return;
@@ -125,7 +125,11 @@ export function FloatingText() {
   );
 
   useEffect(() => {
-    const handleEffect = (event: EffectEvent) => spawnFloatingText(items, nextIdRef, event);
+    const handleEffect = (event: EffectEvent) => {
+      if (event.type === 'brick_hit' || event.type === 'brick_destroy') {
+        spawnFloatingText(items, nextIdRef, event);
+      }
+    };
     return effectBus.subscribe(handleEffect);
   }, [items]);
 

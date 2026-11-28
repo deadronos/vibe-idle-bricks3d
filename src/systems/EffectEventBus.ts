@@ -1,25 +1,37 @@
 import type { Vector3Tuple } from 'three';
 
 /**
- * Supported types of visual effects events.
+ * Supported visual and audio effect events.
  */
-export type EffectType = 'brick_hit' | 'brick_destroy' | 'shake';
+export type EffectType =
+  | 'brick_hit'
+  | 'brick_destroy'
+  | 'shake'
+  | 'upgrade_purchase'
+  | 'wave_clear';
 
-/**
- * Payload for an effect event.
- */
-export interface EffectEvent {
-  /** The type of effect to trigger. */
-  type: EffectType;
-  /** The 3D position where the effect should occur. */
-  position: Vector3Tuple;
-  /** The color associated with the effect (e.g., brick color). */
-  color: string;
+interface EffectEventBase {
   /** Optional numeric value, e.g., for damage numbers or shake intensity. */
   amount?: number;
   /** Whether the damage came from a critical hit. */
   critical?: boolean;
+  /** Combo count after this hit, used for pitch-scaled audio. */
+  combo?: number;
 }
+
+/** Visual effects require a world-space location and color. */
+export interface SpatialEffectEvent extends EffectEventBase {
+  type: 'brick_hit' | 'brick_destroy' | 'shake';
+  position: Vector3Tuple;
+  color: string;
+}
+
+/** Audio-only progression effects do not need a world-space location. */
+export interface SoundEffectEvent extends EffectEventBase {
+  type: 'upgrade_purchase' | 'wave_clear';
+}
+
+export type EffectEvent = SpatialEffectEvent | SoundEffectEvent;
 
 /**
  * Function signature for effect event listeners.
