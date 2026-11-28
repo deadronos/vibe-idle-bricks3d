@@ -1,5 +1,9 @@
-// Intentionally no three.js Color import required here — tests expect deterministic strings
+// Use Three's color conversion so damage feedback stays relative to any supported brick color.
+import { Color } from 'three';
 import type { Brick } from '../../store/types';
+
+const tempColor = new Color();
+const tempHsl = { h: 0, s: 0, l: 0 };
 
 /**
  * Determines the visual color of a brick based on its health and hover state.
@@ -16,7 +20,11 @@ export const getDamageColor = (brick: Brick, isHovered: boolean) => {
   // If brick is healthy (>50%), keep the original color.
   if (healthRatio > 0.5) return brick.color;
 
-  // Below half health — use an attention-grabbing HSL color.
-  // Keep this deterministic for tests and rendering.
-  return 'hsl(15, 80%, 50%)';
+  // Darken and desaturate the brick's own hue instead of erasing its type identity.
+  const damage = Math.max(0, Math.min(0.5, healthRatio));
+  tempColor.set(brick.color).getHSL(tempHsl, 'srgb');
+  const hue = Math.round(tempHsl.h * 360);
+  const saturation = Math.round(tempHsl.s * 100 * (0.6 + damage * 0.8));
+  const lightness = Math.round(tempHsl.l * 100 * (0.5 + damage));
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
