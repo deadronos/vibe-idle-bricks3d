@@ -8,6 +8,7 @@ const renders = vi.hoisted(() => ({
   arena: vi.fn(),
   balls: vi.fn(),
   bricks: vi.fn(),
+  bloom: vi.fn(),
 }));
 
 vi.mock('@react-three/fiber', () => ({
@@ -16,7 +17,10 @@ vi.mock('@react-three/fiber', () => ({
 
 vi.mock('@react-three/postprocessing', () => ({
   EffectComposer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Bloom: () => null,
+  Bloom: (props: { luminanceThreshold: number }) => {
+    renders.bloom(props);
+    return null;
+  },
 }));
 
 vi.mock('../components/GameScene/ArenaLayer', () => ({
@@ -60,6 +64,18 @@ describe('GameScene rendering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useGameStore.setState({ balls: [ball] });
+  });
+
+  it('reserves bloom for bright neon and emissive highlights', () => {
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, enableBloom: true },
+    });
+
+    render(<GameScene />);
+
+    expect(renders.bloom).toHaveBeenCalledWith(
+      expect.objectContaining({ luminanceThreshold: 0.85 })
+    );
   });
 
   it('does not re-render the scene or arena during steady-state ball movement', () => {

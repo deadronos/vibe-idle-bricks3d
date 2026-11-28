@@ -17,6 +17,8 @@ export interface EffectEvent {
   color: string;
   /** Optional numeric value, e.g., for damage numbers or shake intensity. */
   amount?: number;
+  /** Whether the damage came from a critical hit. */
+  critical?: boolean;
 }
 
 /**

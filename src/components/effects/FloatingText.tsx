@@ -1,22 +1,101 @@
-import { useRef, useEffect, useState } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { effectBus, type EffectEvent } from '../../systems/EffectEventBus';
 
-/**
- * Represents a single floating text instance.
- */
-interface FloatingTextItem {
-  id: number;
-  position: THREE.Vector3;
+interface FloatingTextMesh extends THREE.Mesh {
   text: string;
-  color: string;
-  life: number;
-  velocity: THREE.Vector3;
+  color: THREE.Color;
+  fontSize: number;
+  fillOpacity: number;
+  outlineOpacity: number;
+  sync: () => void;
 }
 
+interface FloatingTextItem {
+  id: number;
+  ref: RefObject<FloatingTextMesh | null>;
+  active: boolean;
+  life: number;
+}
+
+interface ScratchObjects {
+  position: THREE.Vector3;
+  cameraPosition: THREE.Vector3;
+  targetQuaternion: THREE.Quaternion;
+}
+
+const POOL_SIZE = 64;
 const TEXT_LIFE = 0.8;
+const RISE_SPEED = 2;
+const FONT_SIZE = 0.8;
+const CRIT_SCALE = 1.4;
+const NORMAL_COLORS = ['#ffffff', '#67e8f9'];
+const CRIT_COLOR = '#ffd700';
+const UP = new THREE.Vector3(0, 1, 0);
+
+function spawnFloatingText(
+  items: FloatingTextItem[],
+  nextId: { current: number },
+  event: EffectEvent
+) {
+  const amount = event.amount;
+  if (!amount || amount <= 0) return;
+
+  // shortcut: cap concurrent labels at 64 and recycle the oldest slot; raise if needed.
+  const item = items.find((entry) => !entry.active) ?? items[nextId.current++ % items.length];
+  const mesh = item.ref.current;
+  if (!mesh) return;
+
+  item.active = true;
+  item.life = TEXT_LIFE;
+  mesh.visible = true;
+  mesh.text = Math.round(amount).toString();
+  mesh.position.set(...event.position);
+  mesh.position.y += 1;
+  mesh.color.set(event.critical ? CRIT_COLOR : NORMAL_COLORS[item.id % NORMAL_COLORS.length]);
+  mesh.scale.setScalar(event.critical ? CRIT_SCALE : 1);
+  mesh.fillOpacity = 1;
+  mesh.outlineOpacity = 1;
+  mesh.sync();
+}
+
+function updateFloatingText(
+  items: FloatingTextItem[],
+  scratch: ScratchObjects,
+  camera: THREE.Camera,
+  delta: number
+) {
+  camera.getWorldPosition(scratch.cameraPosition);
+
+  for (const item of items) {
+    if (!item.active) continue;
+
+    item.life -= delta;
+    const mesh = item.ref.current;
+    if (!mesh || item.life <= 0) {
+      item.active = false;
+      if (mesh) mesh.visible = false;
+      continue;
+    }
+
+    const opacity = item.life / TEXT_LIFE;
+    mesh.position.y += RISE_SPEED * delta;
+    mesh.fillOpacity = opacity;
+    mesh.outlineOpacity = opacity;
+
+    mesh.getWorldPosition(scratch.position);
+    const dx = scratch.cameraPosition.x - scratch.position.x;
+    const dz = scratch.cameraPosition.z - scratch.position.z;
+    if (Math.abs(dx) >= 1e-5 || Math.abs(dz) >= 1e-5) {
+      scratch.targetQuaternion.setFromAxisAngle(UP, Math.atan2(dx, dz));
+      mesh.quaternion.slerp(scratch.targetQuaternion, 1 - Math.exp(-8 * delta));
+    }
+
+    mesh.sync();
+  }
+}
 
 /**
  * System for displaying floating damage numbers.
@@ -25,104 +104,50 @@ const TEXT_LIFE = 0.8;
  * @returns {JSX.Element} The floating text system.
  */
 export function FloatingText() {
-  const [items, setItems] = useState<FloatingTextItem[]>([]);
-  const nextId = useRef(0);
-  const { camera } = useThree();
+  const items = useMemo<FloatingTextItem[]>(
+    () =>
+      Array.from({ length: POOL_SIZE }, (_, id) => ({
+        id,
+        ref: { current: null },
+        active: false,
+        life: 0,
+      })),
+    []
+  );
+  const nextIdRef = useRef(0);
+  const scratch = useMemo<ScratchObjects>(
+    () => ({
+      position: new THREE.Vector3(),
+      cameraPosition: new THREE.Vector3(),
+      targetQuaternion: new THREE.Quaternion(),
+    }),
+    []
+  );
 
   useEffect(() => {
-    const handleEffect = (event: EffectEvent) => {
-      if (event.amount && event.amount > 0) {
-        const id = nextId.current++;
-        setItems((prev) => [
-          ...prev,
-          {
-            id,
-            position: new THREE.Vector3(...event.position).add(new THREE.Vector3(0, 1, 0)),
-            text: Math.round(event.amount!).toString(),
-            color: event.color,
-            life: TEXT_LIFE,
-            velocity: new THREE.Vector3(0, 2, 0),
-          },
-        ]);
-      }
-    };
-
+    const handleEffect = (event: EffectEvent) => spawnFloatingText(items, nextIdRef, event);
     return effectBus.subscribe(handleEffect);
-  }, []);
+  }, [items]);
 
-  useFrame((_state, delta) => {
-    if (items.length === 0) return;
-
-    setItems((prev) =>
-      prev
-        .map((item) => ({
-          ...item,
-          life: item.life - delta,
-          position: item.position.clone().addScaledVector(item.velocity, delta),
-        }))
-        .filter((item) => item.life > 0)
-    );
-  });
+  useFrame(({ camera }, delta) => updateFloatingText(items, scratch, camera, delta));
 
   return (
     <>
       {items.map((item) => (
-        <FloatingLabel key={item.id} item={item} camera={camera} />
+        <Text
+          key={item.id}
+          ref={item.ref}
+          visible={false}
+          color="#ffffff"
+          fontSize={FONT_SIZE}
+          outlineWidth={0.05}
+          outlineColor="#001018"
+          fillOpacity={0}
+          outlineOpacity={0}
+        >
+          {null}
+        </Text>
       ))}
     </>
-  );
-}
-
-/**
- * Individual floating text label component.
- * Rotates to face the camera.
- *
- * @param {Object} props - Component props.
- * @param {FloatingTextItem} props.item - The text item data.
- * @param {THREE.Camera} props.camera - The active camera.
- * @returns {JSX.Element} The text mesh.
- */
-function FloatingLabel({ item, camera }: { item: FloatingTextItem; camera: THREE.Camera }) {
-  const ref = useRef<THREE.Object3D | null>(null);
-  const scratch = useRef({
-    pos: new THREE.Vector3(),
-    cam: new THREE.Vector3(),
-    targetQuat: new THREE.Quaternion(),
-  });
-
-  useFrame((_state, delta) => {
-    const o = ref.current;
-    if (!o) return;
-
-    // Smoothly rotate to face the camera, but only around the Y axis
-    const pos = scratch.current.pos;
-    const camPos = scratch.current.cam;
-    o.getWorldPosition(pos);
-    camera.getWorldPosition(camPos);
-
-    const dx = camPos.x - pos.x;
-    const dz = camPos.z - pos.z;
-    if (Math.abs(dx) < 1e-5 && Math.abs(dz) < 1e-5) return;
-
-    const angle = Math.atan2(dx, dz);
-    scratch.current.targetQuat.setFromEuler(new THREE.Euler(0, angle, 0));
-
-    const speed = 8; // larger = snappier
-    const t = 1 - Math.exp(-speed * delta);
-    o.quaternion.slerp(scratch.current.targetQuat, t);
-  });
-
-  return (
-    <Text
-      ref={ref}
-      position={item.position}
-      color={item.color}
-      fontSize={0.8}
-      outlineWidth={0.05}
-      outlineColor="black"
-      fillOpacity={item.life / TEXT_LIFE}
-    >
-      {item.text}
-    </Text>
   );
 }
