@@ -17,8 +17,8 @@ vi.mock('@react-three/fiber', () => ({
 
 vi.mock('@react-three/postprocessing', () => ({
   EffectComposer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Bloom: () => {
-    renders.bloom();
+  Bloom: (props: { luminanceThreshold: number }) => {
+    renders.bloom(props);
     return null;
   },
 }));
@@ -67,6 +67,20 @@ describe('GameScene rendering', () => {
     useGameStore.setState((state) => ({
       settings: { ...state.settings, enableBloom: false },
     }));
+  });
+
+  it('reserves bloom for bright neon and emissive highlights', async () => {
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, enableBloom: true },
+    });
+
+    render(<GameScene />);
+
+    await waitFor(() =>
+      expect(renders.bloom).toHaveBeenCalledWith(
+        expect.objectContaining({ luminanceThreshold: 0.85 })
+      )
+    );
   });
 
   it('does not re-render the scene or arena during steady-state ball movement', () => {

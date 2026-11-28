@@ -190,7 +190,11 @@ export function FrameManager() {
             const baseDamage = by ? by.damage : 1;
             const damage = calculateDamage(baseDamage, critChance || 0);
 
-            hitsForStore.push({ brickId: e.brickId, damage });
+            hitsForStore.push({
+              brickId: e.brickId,
+              damage,
+              critical: damage > baseDamage,
+            });
 
             // Impulse application (Rapier specific)
             const point = e.point ?? (by ? by.position : [0, 0, 0]);
@@ -292,9 +296,11 @@ export function FrameManager() {
         }
 
         if (hitBrickId) {
+          const damage = calculateDamage(b.damage, critChance || 0);
           hits.push({
             brickId: hitBrickId,
-            damage: calculateDamage(b.damage, critChance || 0),
+            damage,
+            critical: damage > b.damage,
           });
           contactInfos.push(createFallbackContactEvent(b, hitBrickId, nextPosition, b.velocity));
         }
@@ -397,9 +403,11 @@ export function FrameManager() {
       );
 
       if (hitBrickId) {
+        const damage = calculateDamage(ball.damage, critChance || 0);
         hits.push({
           brickId: hitBrickId,
-          damage: calculateDamage(ball.damage, critChance || 0),
+          damage,
+          critical: damage > ball.damage,
         });
         contactInfos.push(
           createFallbackContactEvent(

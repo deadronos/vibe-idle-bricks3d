@@ -26,6 +26,27 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — idle instanced particle uploads and selective bloom
+
+- Symptom: `ParticleSystem` rewrote every instance matrix each frame, scanned the full pool with `.find()` for each spawn, and had no emissive color; Bloom's `0.15` luminance threshold also bloomed ordinary scene highlights.
+- Fix: initialize a free-index stack and `activeCount`, hide the pool once, reuse expired slots, and return before matrix/color uploads when no particles are active. Give particles a white emissive color and raise Bloom's luminance threshold to `0.85`.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/ParticleSystem.test.tsx` covers idle uploads, pool capacity/reuse, search-free spawning, and emissive styling; `src/test/gameScene.rendering.test.tsx` guards the Bloom threshold.
+
+## 2026-11-28 — pool imperative floating damage labels
+
+- Symptom: floating damage numbers cloned vectors and called React `setItems` every frame, while each label allocated an `Euler` and registered a separate frame loop; brick-colored fills were hard to read.
+- Fix: render one fixed pool of Drei text meshes, mutate their transforms/opacity from one `useFrame` with reusable scratch objects, and use white/cyan normal labels plus larger gold critical labels. Critical-hit metadata now travels with batched damage into the effect event.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/floatingText.test.tsx` guards the single frame loop, no frame-driven React renders, pool reuse, fading/billboarding, and critical styling; `src/test/progression/hits.test.ts` guards critical event propagation.
+
+## 2026-11-28 — instance the geometric background
+
+- Symptom: the background rendered more than 1,700 solid blocks as separate React/Three.js objects, created per-block edge geometries and materials, and rendered a 1024px reflection pass at every graphics quality.
+- Fix: render all solid blocks through one instanced mesh with per-instance colors, merge neon edges into one vertex-colored line geometry, reserve `MeshReflectorMaterial` for High quality at 512px, and release manually created geometries/materials on unmount.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/geometricBackground.test.tsx` covers batching, instance transforms/colors, edge counts, quality gating, and resource disposal.
+
 ## 2026-11-28 — defer and split the 3D production bundles
 
 - Symptom: Vite 8.4 / Rolldown warned about the 1,477.53 kB application entry and the 4,335.10 kB Rapier compatibility bundle; everything was loaded before the HUD could render.
