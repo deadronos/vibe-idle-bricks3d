@@ -67,8 +67,8 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 6 — Core Loop & Game Scope Expansion
+## Batch 6 — Core Loop & Game Scope Expansion (Done)
 
 > Goal: Deepen active + idle replayability once stability, performance, and balance are solid.
 
-- [ ] **#121** — Expand core gameplay scope: click-to-damage, wave formations/bosses, ball types, and prestige perks (`#116`)
+- [x] **#121** — Expand core gameplay scope: click-to-damage, wave formations/bosses, ball types, and prestige perks (`#116`, PR `#143`)
