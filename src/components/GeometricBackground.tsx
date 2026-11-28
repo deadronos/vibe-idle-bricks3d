@@ -1,8 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { MeshReflectorMaterial } from '@react-three/drei';
 import { ARENA_SIZE } from '../store/constants';
+import { useGameStore } from '../store/gameStore';
+import { getRenderingOptions } from './GameScene/utils';
 
 // Primary neon colors matching the reference image
 const NEON_CYAN = '#00ffff';
@@ -121,24 +123,83 @@ function generateFloatingBoxes(count: number, seed: number): BuildingBlock[] {
   return blocks;
 }
 
-// Single building block with optional neon edges
-function BuildingBlockMesh({ block }: { block: BuildingBlock }) {
+// All solid building blocks share one mesh; neon edges share one batched line geometry.
+function BuildingBlocks({ blocks }: { blocks: BuildingBlock[] }) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const edgesGeometry = useMemo(() => new THREE.EdgesGeometry(geometry), [geometry]);
+  const material = useMemo(
+    () => new THREE.MeshStandardMaterial({ metalness: 0.8, roughness: 0.3 }),
+    []
+  );
+  const edgeMaterial = useMemo(
+    () => new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false }),
+    []
+  );
+  const edgeGeometry = useMemo(() => {
+    const unitEdges = new THREE.EdgesGeometry(geometry);
+    const sourcePositions = unitEdges.getAttribute('position');
+    const neonBlocks = blocks.filter((block) => block.hasNeonEdge);
+    const positions = new Float32Array(neonBlocks.length * sourcePositions.count * 3);
+    const colors = new Float32Array(positions.length);
+    const color = new THREE.Color();
+    let offset = 0;
+
+    for (const block of neonBlocks) {
+      color.set(block.neonColor);
+      for (let vertex = 0; vertex < sourcePositions.count; vertex++) {
+        positions[offset] =
+          block.position[0] + sourcePositions.getX(vertex) * block.scale[0] * 1.001;
+        colors[offset++] = color.r;
+        positions[offset] =
+          block.position[1] + sourcePositions.getY(vertex) * block.scale[1] * 1.001;
+        colors[offset++] = color.g;
+        positions[offset] =
+          block.position[2] + sourcePositions.getZ(vertex) * block.scale[2] * 1.001;
+        colors[offset++] = color.b;
+      }
+    }
+
+    unitEdges.dispose();
+    const batchedEdges = new THREE.BufferGeometry();
+    batchedEdges.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    batchedEdges.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    batchedEdges.computeBoundingSphere();
+    return batchedEdges;
+  }, [blocks, geometry]);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const matrix = new THREE.Matrix4();
+    const color = new THREE.Color();
+    mesh.count = blocks.length;
+    blocks.forEach((block, index) => {
+      matrix.makeScale(...block.scale);
+      matrix.setPosition(...block.position);
+      mesh.setMatrixAt(index, matrix);
+      mesh.setColorAt(index, color.set(block.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [blocks]);
+
+  useEffect(
+    () => () => {
+      edgeGeometry.dispose();
+      edgeMaterial.dispose();
+      material.dispose();
+      geometry.dispose();
+    },
+    [edgeGeometry, edgeMaterial, material, geometry]
+  );
 
   return (
-    <group position={block.position} scale={block.scale}>
-      {/* Solid dark box */}
-      <mesh geometry={geometry}>
-        <meshStandardMaterial color={block.color} metalness={0.8} roughness={0.3} />
-      </mesh>
-      {/* Neon edge highlight */}
-      {block.hasNeonEdge && (
-        <lineSegments geometry={edgesGeometry} scale={1.001}>
-          <lineBasicMaterial color={block.neonColor} toneMapped={false} />
-        </lineSegments>
-      )}
-    </group>
+    <>
+      <instancedMesh ref={meshRef} args={[geometry, material, blocks.length]} />
+      <lineSegments geometry={edgeGeometry} material={edgeMaterial} />
+    </>
   );
 }
 
@@ -153,10 +214,14 @@ function CentralNeonFrame() {
   const frameHeight = height * frameScale;
   const frameDepth = depth * frameScale;
 
-  const edgesGeometry = useMemo(
-    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(frameWidth, frameHeight, frameDepth)),
-    [frameWidth, frameHeight, frameDepth]
-  );
+  const edgesGeometry = useMemo(() => {
+    const frameGeometry = new THREE.BoxGeometry(frameWidth, frameHeight, frameDepth);
+    const edges = new THREE.EdgesGeometry(frameGeometry);
+    frameGeometry.dispose();
+    return edges;
+  }, [frameWidth, frameHeight, frameDepth]);
+
+  useEffect(() => () => edgesGeometry.dispose(), [edgesGeometry]);
 
   useFrame((state) => {
     if (frameRef.current) {
@@ -200,25 +265,32 @@ function CentralNeonFrame() {
 function ReflectiveFloor() {
   const { width, depth } = ARENA_SIZE;
   const floorSize = Math.max(width, depth) * 20;
+  const settings = useGameStore((state) => state.settings);
+  const { computedQuality } = getRenderingOptions(settings);
+  const isReflective = computedQuality === 'high';
 
   return (
     <group position={[0, -15, -depth]}>
       {/* Main reflective floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[floorSize, floorSize]} />
-        <MeshReflectorMaterial
-          blur={[300, 100]}
-          resolution={1024}
-          mixBlur={1}
-          mixStrength={80}
-          roughness={0.1} // Very smooth, wet look
-          depthScale={1.2}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.4}
-          color="#101010"
-          metalness={0.9}
-          mirror={1} // High reflectivity
-        />
+        {isReflective ? (
+          <MeshReflectorMaterial
+            blur={[300, 100]}
+            resolution={512}
+            mixBlur={1}
+            mixStrength={80}
+            roughness={0.1} // Very smooth, wet look
+            depthScale={1.2}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color="#101010"
+            metalness={0.9}
+            mirror={1} // High reflectivity
+          />
+        ) : (
+          <meshStandardMaterial color="#101010" metalness={0.5} roughness={0.4} />
+        )}
       </mesh>
 
       {/* Grid lines on top of reflection */}
@@ -325,6 +397,14 @@ function FloatingNeonBoxes() {
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const edgesGeometry = useMemo(() => new THREE.EdgesGeometry(geometry), [geometry]);
 
+  useEffect(
+    () => () => {
+      edgesGeometry.dispose();
+      geometry.dispose();
+    },
+    [edgesGeometry, geometry]
+  );
+
   return (
     <group>
       {boxes.map((box, i) => (
@@ -354,10 +434,14 @@ function FloatingNeonBoxes() {
  * @returns {JSX.Element} The background scene.
  */
 export function GeometricBackground() {
-  // Generate building walls on both sides
-  const leftWall = useMemo(() => generateBuildingWall('left', 123), []);
-  const rightWall = useMemo(() => generateBuildingWall('right', 456), []);
-  const floatingBoxes = useMemo(() => generateFloatingBoxes(100, 789), []);
+  const blocks = useMemo(
+    () => [
+      ...generateBuildingWall('left', 123),
+      ...generateBuildingWall('right', 456),
+      ...generateFloatingBoxes(100, 789),
+    ],
+    []
+  );
 
   return (
     <group>
@@ -370,20 +454,8 @@ export function GeometricBackground() {
       {/* Central neon cube frame - the main visual element */}
       <CentralNeonFrame />
 
-      {/* Dense building walls on left side */}
-      {leftWall.map((block, i) => (
-        <BuildingBlockMesh key={`left-${i}`} block={block} />
-      ))}
-
-      {/* Dense building walls on right side */}
-      {rightWall.map((block, i) => (
-        <BuildingBlockMesh key={`right-${i}`} block={block} />
-      ))}
-
-      {/* Floating boxes in the background */}
-      {floatingBoxes.map((block, i) => (
-        <BuildingBlockMesh key={`float-${i}`} block={block} />
-      ))}
+      {/* Dense building walls and floating solid boxes */}
+      <BuildingBlocks blocks={blocks} />
 
       {/* Floating neon wireframe boxes */}
       <FloatingNeonBoxes />
