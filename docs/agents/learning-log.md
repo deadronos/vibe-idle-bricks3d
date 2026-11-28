@@ -40,6 +40,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: `src/test/ui.desktopHud.test.tsx` checks the desktop panel grouping, width constraints, instruction styling, and compact HUD behavior without changing the mobile media-query rules.
 
+## 2026-11-28 — reserve space for the mobile bottom HUD stack
+
+- Symptom: the fixed quick-upgrades row overlapped Pause and Achievements at mobile widths; inherited button margins and emoji sizing also made the toolbar taller than its 44px touch targets.
+- Fix: stack Achievements and Pause in the mobile flex layout above a 44px quick-upgrade row, reserve toolbar and safe-area space in the container padding, use a distinct upgrades arrow, and center the drawer handle above its header.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/mobileLayout.test.ts` guards the mobile layout and drawer-handle rules; browser verification at 390x844 checks HUD bounds, Pause interaction, and handle centering.
+
 ## 2026-11-28 — keep frame physics out of React scene subscriptions
 
 - Symptom: non-Rapier physics replaced the Zustand ball array every frame, re-rendering `GameScene` and allocating undisposed arena edge geometry 60 times per second.

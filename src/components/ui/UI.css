@@ -174,19 +174,28 @@
 }
 
 .mobile-upgrades-header {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding-top: 16px;
   touch-action: none; /* Avoid interfering with pointer capture on mobile */
 }
 
+.mobile-upgrades-header h3 {
+  margin: 0;
+}
+
 .mobile-upgrades-handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
   width: 40px;
   height: 6px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.12);
-  margin-right: 8px;
-  margin-left: 8px;
+  margin: 0;
 }
 
 .mobile-upgrades-content {
@@ -411,6 +420,12 @@
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
+  .ui-container {
+    justify-content: flex-end;
+    gap: 12px;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+
   .panel {
     padding: 12px;
   }
@@ -421,6 +436,18 @@
 
   .quick-upgrades-row {
     display: flex;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .quick-upgrade {
+    height: 44px;
+    margin: 0;
+    line-height: 1;
+  }
+
+  .controls-panel {
+    position: static;
+    align-self: flex-start;
   }
 
   .desktop-hud {
@@ -441,10 +468,10 @@
   }
 
   .achievements-panel {
-    position: absolute;
-    right: 20px;
-    bottom: 20px;
-    left: 20px;
+    position: static;
+    width: 100%;
+    max-width: 280px;
+    align-self: flex-start;
     max-height: 40vh;
     overflow-y: auto;
   }

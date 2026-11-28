@@ -13,6 +13,14 @@ describe('Mobile Upgrades Drawer — Drag & Swipe', () => {
     useGameStore.setState({ score: 999999 });
   });
 
+  it('uses an upgrades icon distinct from Settings', () => {
+    render(<MobileUpgrades />);
+
+    const openButton = screen.getByLabelText('Open upgrades drawer');
+    expect(openButton).toHaveTextContent('⬆️');
+    expect(openButton).not.toHaveTextContent('⚙️');
+  });
+
   it('opens and closes by clicking overlay', () => {
     render(<MobileUpgrades />);
 
