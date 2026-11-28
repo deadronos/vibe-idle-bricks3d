@@ -1,60 +1,290 @@
-import type { Brick } from '../store/types';
-import { render } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { useInstancedBricks } from '../components/bricks/useInstancedBricks';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import {
+  BufferGeometry,
+  Color,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from 'three';
+import type { ThreeEvent } from '@react-three/fiber';
+import type { Brick, BrickType } from '../store/types';
 import { setWorld, resetAll } from '../engine/rapier/rapierRuntime';
+import * as instancedBricksHook from '../components/bricks/useInstancedBricks';
+import { BRICK_TYPES, useInstancedBricks } from '../components/bricks/useInstancedBricks';
+import { BricksInstanced } from '../components/bricks/BricksInstanced';
+import { getDamageColor } from '../components/bricks/utils';
 
-function HookTest({ bricks }: { bricks: Brick[] }) {
-  // use the hook; it triggers useLayoutEffect which performs registration
-  useInstancedBricks(bricks);
-  return <div data-testid="hook" />;
-}
+const frame = vi.hoisted(() => ({
+  current: undefined as ((state: { clock: { getElapsedTime: () => number } }) => void) | undefined,
+}));
+const graphics = vi.hoisted(() => ({ quality: 'medium' as 'low' | 'medium' }));
 
-describe('useInstancedBricks registration to rapier world', () => {
-  it('registers and removes bricks when world is present', () => {
+vi.mock('@react-three/fiber', () => ({
+  useFrame: (callback: (state: { clock: { getElapsedTime: () => number } }) => void) => {
+    frame.current = callback;
+  },
+}));
+
+vi.mock('../store/gameStore', () => ({
+  useGameStore: (
+    selector: (state: {
+      settings: { graphicsQuality: 'low' | 'medium'; enableShadows: boolean };
+    }) => unknown
+  ) => selector({ settings: { graphicsQuality: graphics.quality, enableShadows: true } }),
+}));
+
+const TYPE_COLORS: Record<BrickType, string> = {
+  normal: '#123456',
+  golden: '#FFD700',
+  armor: '#B0C4DE',
+  explosive: '#FF4500',
+};
+
+const makeBrick = (id: string, type: BrickType, overrides: Partial<Brick> = {}): Brick => ({
+  id,
+  position: [0, 0, 0],
+  health: 10,
+  maxHealth: 10,
+  color: TYPE_COLORS[type],
+  type,
+  value: 10,
+  ...overrides,
+});
+
+const meshes: InstancedMesh[] = [];
+
+const createMeshes = (refs: ReturnType<typeof useInstancedBricks>['meshRefs']) => {
+  BRICK_TYPES.forEach((type) => {
+    const mesh = new InstancedMesh(new BufferGeometry(), new MeshStandardMaterial(), 8);
+    refs.current[type] = mesh;
+    meshes.push(mesh);
+  });
+};
+
+const renderBrickHook = (bricks: Brick[]) => {
+  const hook = renderHook(({ currentBricks }) => useInstancedBricks(currentBricks), {
+    initialProps: { currentBricks: bricks },
+  });
+  createMeshes(hook.result.current.meshRefs);
+  hook.rerender({ currentBricks: [...bricks] });
+  return hook;
+};
+
+const getColor = (mesh: InstancedMesh, index: number) => {
+  const color = new Color();
+  mesh.getColorAt(index, color);
+  return color;
+};
+
+const getScale = (mesh: InstancedMesh, index: number) => {
+  const scale = new Vector3();
+  mesh.getMatrixAt(index, new Matrix4()).decompose(new Vector3(), new Quaternion(), scale);
+  return scale.x;
+};
+
+beforeEach(() => {
+  frame.current = undefined;
+  graphics.quality = 'medium';
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetAll();
+  meshes.forEach((mesh) => {
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    materials.forEach((material) => material.dispose());
+    mesh.dispose();
+  });
+  meshes.length = 0;
+});
+
+describe('useInstancedBricks', () => {
+  it('registers and removes bricks when a Rapier world is present', () => {
     const add = vi.fn();
     const remove = vi.fn();
-    const fakeWorld = {
+    setWorld({
       addBrick: add,
       removeBrick: remove,
-    } as unknown as import('../engine/rapier/rapierWorld').RapierWorld;
+    } as unknown as import('../engine/rapier/rapierWorld').RapierWorld);
+    const bricks = [makeBrick('b1', 'normal'), makeBrick('b2', 'normal')];
 
-    setWorld(fakeWorld);
+    const { unmount } = renderHook(() => useInstancedBricks(bricks));
 
-    const bricks: Brick[] = [
-      {
-        id: 'b1',
-        position: [0, 0, 0] as [number, number, number],
-        health: 1,
-        maxHealth: 1,
-        color: '#fff',
-        value: 1,
-        type: 'normal',
-      },
-      {
-        id: 'b2',
-        position: [1, 0, 0] as [number, number, number],
-        health: 1,
-        maxHealth: 1,
-        color: '#fff',
-        value: 1,
-        type: 'normal',
-      },
-    ];
-
-    const r = render(<HookTest bricks={bricks} />);
-
-    // both bricks should be registered
     expect(add).toHaveBeenCalledTimes(2);
     expect(add).toHaveBeenCalledWith(bricks[0]);
     expect(add).toHaveBeenCalledWith(bricks[1]);
 
-    // cleanup should remove registered bricks
-    r.unmount();
+    unmount();
     expect(remove).toHaveBeenCalledTimes(2);
     expect(remove).toHaveBeenCalledWith('b1');
     expect(remove).toHaveBeenCalledWith('b2');
+  });
 
-    resetAll();
+  it('groups instances by type and applies each brick damage color within its group', () => {
+    const bricks = [
+      makeBrick('explosive-1', 'explosive', { health: 2.5, position: [1, 0, 0] }),
+      makeBrick('normal-1', 'normal', { position: [2, 0, 0] }),
+      makeBrick('golden-1', 'golden', { health: 2.5, position: [3, 0, 0] }),
+      makeBrick('armor-1', 'armor', { health: 2.5, position: [4, 0, 0] }),
+      makeBrick('explosive-2', 'explosive', { position: [5, 0, 0] }),
+    ];
+    const { result } = renderBrickHook(bricks);
+
+    BRICK_TYPES.forEach((type) => {
+      const mesh = result.current.meshRefs.current[type]!;
+      const expected = bricks.filter((brick) => brick.type === type);
+      expect(mesh.count).toBe(expected.length);
+      expect(mesh.userData.brickType).toBe(type);
+      expected.forEach((brick, index) => {
+        expect(getColor(mesh, index).getHexString()).toBe(
+          new Color(getDamageColor(brick, false)).getHexString()
+        );
+      });
+    });
+    expect(getColor(result.current.meshRefs.current.normal!, 0).getHexString()).toBe('123456');
+  });
+
+  it('hovers and restores the correct brick in its type-local instance group', () => {
+    const bricks = [
+      makeBrick('normal-1', 'normal'),
+      makeBrick('explosive-1', 'explosive', { health: 2.5 }),
+      makeBrick('golden-1', 'golden', { health: 2.5 }),
+    ];
+    const { result } = renderBrickHook(bricks);
+    const explosive = result.current.meshRefs.current.explosive!;
+    const golden = result.current.meshRefs.current.golden!;
+
+    act(() => {
+      result.current.handlePointerMove({
+        instanceId: 0,
+        object: explosive,
+      } as unknown as ThreeEvent<PointerEvent>);
+    });
+    expect(getColor(explosive, 0).getHexString()).toBe('ffffff');
+
+    act(() => {
+      result.current.handlePointerMove({
+        instanceId: 0,
+        object: golden,
+      } as unknown as ThreeEvent<PointerEvent>);
+    });
+    expect(getColor(explosive, 0).getHexString()).toBe(
+      new Color(getDamageColor(bricks[1], false)).getHexString()
+    );
+    expect(getColor(golden, 0).getHexString()).toBe('ffffff');
+
+    act(() => result.current.handlePointerOut());
+    expect(getColor(golden, 0).getHexString()).toBe(
+      new Color(getDamageColor(bricks[2], false)).getHexString()
+    );
+  });
+
+  it('keeps hover attached to the same brick when the brick order changes', () => {
+    const bricks = [
+      makeBrick('normal-1', 'normal'),
+      makeBrick('golden-1', 'golden', { health: 2.5 }),
+    ];
+    const hook = renderBrickHook(bricks);
+    const golden = hook.result.current.meshRefs.current.golden!;
+
+    act(() => {
+      hook.result.current.handlePointerMove({
+        instanceId: 0,
+        object: golden,
+      } as unknown as ThreeEvent<PointerEvent>);
+    });
+    hook.rerender({ currentBricks: [...bricks].reverse() });
+    expect(getColor(golden, 0).getHexString()).toBe('ffffff');
+
+    act(() => hook.result.current.handlePointerOut());
+    expect(getColor(golden, 0).getHexString()).toBe(
+      new Color(getDamageColor(bricks[1], false)).getHexString()
+    );
+  });
+
+  it('shimmers golden bricks and pulses explosive bricks without moving armor or normal bricks', () => {
+    const bricks = [
+      makeBrick('normal-1', 'normal'),
+      makeBrick('golden-1', 'golden'),
+      makeBrick('armor-1', 'armor'),
+      makeBrick('explosive-1', 'explosive'),
+    ];
+    const { result } = renderBrickHook(bricks);
+    expect(frame.current).toBeTypeOf('function');
+
+    frame.current!({ clock: { getElapsedTime: () => Math.PI / 20 } });
+
+    expect(getScale(result.current.meshRefs.current.golden!, 0)).toBeCloseTo(
+      1 + Math.sin(Math.PI / 10) * 0.015
+    );
+    expect(getScale(result.current.meshRefs.current.explosive!, 0)).toBeCloseTo(1.05);
+    expect(getScale(result.current.meshRefs.current.armor!, 0)).toBe(1);
+    expect(getScale(result.current.meshRefs.current.normal!, 0)).toBe(1);
+  });
+});
+
+describe('BricksInstanced', () => {
+  const mockHook = () =>
+    vi.spyOn(instancedBricksHook, 'useInstancedBricks').mockReturnValue({
+      meshRefs: { current: { normal: null, golden: null, armor: null, explosive: null } },
+      setMeshRef: vi.fn(),
+      handlePointerMove: vi.fn(),
+      handlePointerOut: vi.fn(),
+    });
+
+  it('uses a separate instanced mesh and distinct material for every brick type', () => {
+    const hook = mockHook();
+    const element = BricksInstanced({ bricks: [makeBrick('brick-1', 'golden')] });
+    const instances = element.props.children as ReactElement<{
+      children: ReactElement<Record<string, unknown>>[];
+      ref: (mesh: InstancedMesh | null) => void;
+    }>[];
+
+    expect(instances).toHaveLength(4);
+    expect(instances.map((mesh) => mesh.key)).toEqual(BRICK_TYPES);
+    expect(instances.map((mesh) => mesh.props.children[1].type)).toEqual([
+      'meshStandardMaterial',
+      'meshStandardMaterial',
+      'meshStandardMaterial',
+      'meshStandardMaterial',
+    ]);
+    expect(instances[1].props.children[1].props).toMatchObject({
+      emissive: '#FFD700',
+      emissiveIntensity: 0.25,
+      metalness: 0.9,
+      roughness: 0.2,
+    });
+    expect(instances[2].props.children[1].props).toMatchObject({
+      metalness: 0.8,
+      roughness: 0.35,
+    });
+    expect(instances[3].props.children[1].props).toMatchObject({
+      emissive: '#FF4500',
+      emissiveIntensity: 0.8,
+    });
+    expect(hook.mock.results[0].value.setMeshRef).toHaveBeenCalledTimes(0);
+    instances.forEach((mesh) => mesh.props.ref(null));
+    expect(hook.mock.results[0].value.setMeshRef.mock.calls).toEqual(
+      BRICK_TYPES.map((type) => [type, null])
+    );
+  });
+
+  it('keeps type colors and animation on low quality while using basic materials', () => {
+    mockHook();
+    graphics.quality = 'low';
+    const element = BricksInstanced({ bricks: [] });
+    const instances = element.props.children as ReactElement<{
+      children: ReactElement<{ type: string; color?: string }>[];
+    }>[];
+
+    instances.forEach((mesh) => {
+      expect(mesh.props.children[1].type).toBe('meshBasicMaterial');
+      expect(mesh.props.children[1].props.color).toBe('white');
+    });
   });
 });

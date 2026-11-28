@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — preserve special brick identity across damage states
+
+- Symptom: the shared instanced-brick material and hardcoded orange damage color made golden, armor, explosive, and normal bricks look identical below half health.
+- Fix: derive damage colors by darkening/desaturating each brick's own hue, group instances by type, and use type-specific materials plus subtle golden shimmer and explosive pulse animations.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/bricks.utils.test.ts` guards hue-preserving damage colors and `src/test/useInstancedBricks.test.tsx` covers grouped instance colors, type-local picking/hover, reordering, materials, low quality, and animation.
+
 ## 2026-11-28 — idle instanced particle uploads and selective bloom
 
 - Symptom: `ParticleSystem` rewrote every instance matrix each frame, scanned the full pool with `.find()` for each spawn, and had no emissive color; Bloom's `0.15` luminance threshold also bloomed ordinary scene highlights.
