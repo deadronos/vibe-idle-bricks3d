@@ -6,7 +6,7 @@ import {
   calculateCritChanceCost,
   createUpgradesSlice,
 } from '../../store/slices/progression/upgrades';
-import { MAX_CRIT_CHANCE } from '../../store/constants';
+import { MAX_BALL_SPEED, MAX_CRIT_CHANCE } from '../../store/constants';
 import * as createInitials from '../../store/createInitials';
 import * as balls from '../../store/slices/balls';
 import type { Ball } from '../../store/types';
@@ -40,25 +40,25 @@ describe('upgrades slice', () => {
 
   describe('calculations', () => {
     it('calculateBallDamageCost', () => {
-      expect(calculateBallDamageCost(1)).toBe(50);
-      expect(Math.floor(calculateBallDamageCost(2))).toBe(75);
+      expect(calculateBallDamageCost(1, 1)).toBe(40);
+      expect(calculateBallDamageCost(2, 2)).toBe(54);
     });
 
     it('calculateBallSpeedCost', () => {
-      // level 1 (speed 0.1) -> 30
-      expect(calculateBallSpeedCost(0.1)).toBe(30);
+      // level 1 (speed 0.1) -> 25
+      expect(calculateBallSpeedCost(0.1)).toBe(25);
     });
 
     it('calculateBallCountCost', () => {
-      expect(calculateBallCountCost(1)).toBe(100);
-      expect(calculateBallCountCost(2)).toBe(200);
+      expect(calculateBallCountCost(1)).toBe(75);
+      expect(calculateBallCountCost(2)).toBe(135);
     });
 
     it('calculateCritChanceCost', () => {
-      // level 0 (chance 0) -> 200
-      expect(calculateCritChanceCost(0)).toBe(200);
-      // level 1 (chance 0.01) -> 200 * 1.35 = 270
-      expect(calculateCritChanceCost(0.01)).toBe(270);
+      // level 0 (chance 0) -> 150
+      expect(calculateCritChanceCost(0)).toBe(150);
+      // level 1 (chance 0.01) -> 150 * 1.25 = 187
+      expect(calculateCritChanceCost(0.01)).toBe(187);
     });
   });
 
@@ -68,6 +68,7 @@ describe('upgrades slice', () => {
       const state = {
         score: 100,
         ballDamage: 1,
+        ballDamageLevel: 1,
         balls: [{ id: 'ball1', damage: 1 }],
         buyMultiplier: 1,
       };
@@ -77,8 +78,9 @@ describe('upgrades slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
 
-      expect(result.score).toBe(50); // 100 - 50
+      expect(result.score).toBe(60); // 100 - 40
       expect(result.ballDamage).toBe(2);
+      expect(result.ballDamageLevel).toBe(2);
       expect(balls.updateBallDamages).toHaveBeenCalled();
     });
 
@@ -97,7 +99,7 @@ describe('upgrades slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
 
-      expect(result.score).toBe(70); // 100 - 30
+      expect(result.score).toBe(75); // 100 - 25
       expect(result.ballSpeed).toBeCloseTo(0.12);
       expect(balls.updateBallSpeeds).toHaveBeenCalled();
     });
@@ -119,7 +121,7 @@ describe('upgrades slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
 
-      expect(result.score).toBe(100); // 200 - 100
+      expect(result.score).toBe(125); // 200 - 75
       expect(result.ballCount).toBe(2);
       expect(result.balls.length).toBe(2);
       expect(createInitials.createInitialBall).toHaveBeenCalled();
@@ -157,7 +159,7 @@ describe('upgrades slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
 
-      expect(result.score).toBe(100); // 300 - 200
+      expect(result.score).toBe(150); // 300 - 150
       expect(result.critChance).toBeCloseTo(0.01);
     });
 
@@ -174,6 +176,27 @@ describe('upgrades slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
       expect(result).toEqual(state);
+    });
+
+    it('upgradeBallSpeed should stop at MAX_BALL_SPEED', () => {
+      mockSet.mockClear();
+      const slice = buildSlice();
+      const state = {
+        score: 100000,
+        ballSpeed: MAX_BALL_SPEED - 0.02,
+        balls: [],
+        buyMultiplier: 10 as const,
+      };
+
+      mockGet.mockReturnValue(state);
+      slice.upgradeBallSpeed();
+      const result = mockSet.mock.calls[0][0](state);
+      expect(result.ballSpeed).toBe(MAX_BALL_SPEED);
+
+      const maxedState = { ...state, ballSpeed: MAX_BALL_SPEED };
+      mockGet.mockReturnValue(maxedState);
+      slice.upgradeBallSpeed();
+      expect(mockSet.mock.calls[1][0](maxedState)).toBe(maxedState);
     });
 
     it('upgradeCritChance should not upgrade if maxed out', () => {

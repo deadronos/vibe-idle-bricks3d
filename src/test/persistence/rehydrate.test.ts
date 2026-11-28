@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MAX_BALL_SPEED } from '../../store/constants';
 import { handleRehydrate } from '../../store/persistence/rehydrate';
 import type { RehydrateDeps } from '../../store/persistence/rehydrate';
 import type { GameState } from '../../store/types';
@@ -119,6 +120,26 @@ describe('handleRehydrate', () => {
         isRehydrated: true,
       })
     );
+  });
+
+  it('clamps speed and preserves an explicit damage upgrade level', () => {
+    handleRehydrate(
+      { ballDamage: 4, ballDamageLevel: 5, ballSpeed: 1 } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ballDamage: 4,
+        ballDamageLevel: 5,
+        ballSpeed: MAX_BALL_SPEED,
+      })
+    );
+  });
+
+  it('infers damage levels for legacy additive saves', () => {
+    handleRehydrate({ ballDamage: 4 } as RehydrateState, mockDeps);
+    expect(mockSetState).toHaveBeenCalledWith(expect.objectContaining({ ballDamageLevel: 4 }));
   });
 
   it('should trigger safety net if balls are missing after rehydration (non-test env)', () => {

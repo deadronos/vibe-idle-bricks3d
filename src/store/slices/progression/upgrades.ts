@@ -1,6 +1,15 @@
 import type { GameStoreSlice } from '../types';
-import { checkAndUnlockAchievements, getBallSpeedLevel } from '../../achievements';
-import { MAX_BALL_COUNT, MAX_CRIT_CHANCE } from '../../constants';
+import {
+  checkAndUnlockAchievements,
+  getLegacyBallDamageLevel,
+  getBallSpeedLevel,
+} from '../../achievements';
+import {
+  DAMAGE_UPGRADE_MULTIPLIER,
+  MAX_BALL_COUNT,
+  MAX_BALL_SPEED,
+  MAX_CRIT_CHANCE,
+} from '../../constants';
 import { createInitialBall } from '../../createInitials';
 import { updateBallDamages, updateBallSpeeds } from '../balls';
 import type { GameState } from '../../types';
@@ -44,22 +53,25 @@ const getMaxLevels = (
   return count;
 };
 
-export const calculateBallDamageCost = (ballDamage: number): number => {
-  return getLevelCost(50, 1.5, ballDamage - 1);
+const getDamageLevel = (state: GameState) =>
+  state.ballDamageLevel ?? getLegacyBallDamageLevel(state.ballDamage);
+
+export const calculateBallDamageCost = (ballDamage: number, level?: number): number => {
+  return getLevelCost(40, 1.35, (level ?? getLegacyBallDamageLevel(ballDamage)) - 1);
 };
 
 export const calculateBallSpeedCost = (ballSpeed: number): number => {
   const level = getBallSpeedLevel(ballSpeed) - 1;
-  return getLevelCost(30, 1.3, level);
+  return getLevelCost(25, 1.2, level);
 };
 
 export const calculateBallCountCost = (ballCount: number): number => {
-  return getLevelCost(100, 2, ballCount - 1);
+  return getLevelCost(75, 1.8, ballCount - 1);
 };
 
 export const calculateCritChanceCost = (critChance: number): number => {
   const level = Math.round(critChance * 100);
-  return getLevelCost(200, 1.35, level);
+  return getLevelCost(150, 1.25, level);
 };
 
 const getPurchaseCount = (
@@ -91,49 +103,61 @@ export const createUpgradesSlice: GameStoreSlice<
 > = (set, get) => ({
   getBallDamageCost: () => {
     const state = get();
-    const count = getPurchaseCount(state, 50, 1.5, state.ballDamage - 1);
-    return getTotalCost(50, 1.5, state.ballDamage - 1, Math.max(1, count));
+    const level = getDamageLevel(state) - 1;
+    const count = getPurchaseCount(state, 40, 1.35, level);
+    return getTotalCost(40, 1.35, level, Math.max(1, count));
   },
 
   getBallSpeedCost: () => {
     const state = get();
     const level = getBallSpeedLevel(state.ballSpeed) - 1;
-    const count = getPurchaseCount(state, 30, 1.3, level);
-    return getTotalCost(30, 1.3, level, Math.max(1, count));
+    const maxLevelsAllowed = Math.round((MAX_BALL_SPEED - state.ballSpeed) / 0.02);
+    const count = getPurchaseCount(state, 25, 1.2, level, maxLevelsAllowed);
+    return getTotalCost(25, 1.2, level, Math.max(1, count));
   },
 
   getBallCountCost: () => {
     const state = get();
     const count = getPurchaseCount(
       state,
-      100,
-      2,
+      75,
+      1.8,
       state.ballCount - 1,
       MAX_BALL_COUNT - state.ballCount
     );
-    return getTotalCost(100, 2, state.ballCount - 1, Math.max(1, count));
+    return getTotalCost(75, 1.8, state.ballCount - 1, Math.max(1, count));
   },
 
   getCritChanceCost: () => {
     const state = get();
     const level = Math.round((state.critChance || 0) * 100);
     const maxLevelsAllowed = Math.round((MAX_CRIT_CHANCE - (state.critChance || 0)) * 100);
-    const count = getPurchaseCount(state, 200, 1.35, level, maxLevelsAllowed);
-    return getTotalCost(200, 1.35, level, Math.max(1, count));
+    const count = getPurchaseCount(state, 150, 1.25, level, maxLevelsAllowed);
+    return getTotalCost(150, 1.25, level, Math.max(1, count));
   },
 
   upgradeBallDamage: () =>
     set((state) => {
-      const count = getPurchaseCount(state, 50, 1.5, state.ballDamage - 1);
+      const level = getDamageLevel(state) - 1;
+      const count = getPurchaseCount(state, 40, 1.35, level);
       if (count <= 0) return state;
-      const cost = getTotalCost(50, 1.5, state.ballDamage - 1, count);
+      const cost = getTotalCost(40, 1.35, level, count);
       if (state.score >= cost) {
-        const ballDamage = state.ballDamage + count;
+        let ballDamage = state.ballDamage;
+        for (let i = 0; i < count; i++) {
+          ballDamage = Math.max(ballDamage + 1, Math.round(ballDamage * DAMAGE_UPGRADE_MULTIPLIER));
+        }
+        const ballDamageLevel = getDamageLevel(state) + count;
         const score = state.score - cost;
-        const unlockedAchievements = checkAndUnlockAchievements(state, { score, ballDamage });
+        const unlockedAchievements = checkAndUnlockAchievements(state, {
+          score,
+          ballDamage,
+          ballDamageLevel,
+        });
         return {
           score,
           ballDamage,
+          ballDamageLevel,
           balls: updateBallDamages(state.balls, ballDamage),
           unlockedAchievements,
         };
@@ -144,11 +168,12 @@ export const createUpgradesSlice: GameStoreSlice<
   upgradeBallSpeed: () =>
     set((state) => {
       const level = getBallSpeedLevel(state.ballSpeed) - 1;
-      const count = getPurchaseCount(state, 30, 1.3, level);
+      const maxLevelsAllowed = Math.round((MAX_BALL_SPEED - state.ballSpeed) / 0.02);
+      const count = getPurchaseCount(state, 25, 1.2, level, maxLevelsAllowed);
       if (count <= 0) return state;
-      const cost = getTotalCost(30, 1.3, level, count);
+      const cost = getTotalCost(25, 1.2, level, count);
       if (state.score >= cost) {
-        const ballSpeed = state.ballSpeed + 0.02 * count;
+        const ballSpeed = Math.min(MAX_BALL_SPEED, state.ballSpeed + 0.02 * count);
         const score = state.score - cost;
         const unlockedAchievements = checkAndUnlockAchievements(state, { score, ballSpeed });
         return {
@@ -165,13 +190,13 @@ export const createUpgradesSlice: GameStoreSlice<
     set((state) => {
       const count = getPurchaseCount(
         state,
-        100,
-        2,
+        75,
+        1.8,
         state.ballCount - 1,
         MAX_BALL_COUNT - state.ballCount
       );
       if (count <= 0) return state;
-      const cost = getTotalCost(100, 2, state.ballCount - 1, count);
+      const cost = getTotalCost(75, 1.8, state.ballCount - 1, count);
       if (state.score >= cost) {
         const ballCount = state.ballCount + count;
         const score = state.score - cost;
@@ -195,9 +220,9 @@ export const createUpgradesSlice: GameStoreSlice<
       const currentCrit = state.critChance || 0;
       const level = Math.round(currentCrit * 100);
       const maxLevelsAllowed = Math.round((MAX_CRIT_CHANCE - currentCrit) * 100);
-      const count = getPurchaseCount(state, 200, 1.35, level, maxLevelsAllowed);
+      const count = getPurchaseCount(state, 150, 1.25, level, maxLevelsAllowed);
       if (count <= 0) return state;
-      const cost = getTotalCost(200, 1.35, level, count);
+      const cost = getTotalCost(150, 1.25, level, count);
       if (state.score >= cost) {
         const critChance = currentCrit + 0.01 * count;
         const score = state.score - cost;

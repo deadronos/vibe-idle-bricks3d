@@ -151,6 +151,8 @@ export interface GameEntitiesState {
  */
 export interface UpgradeState {
   ballDamage: number;
+  /** Number of damage upgrades purchased; absent in legacy saves. */
+  ballDamageLevel?: number;
   ballSpeed: number;
   ballCount: number;
   critChance: number;

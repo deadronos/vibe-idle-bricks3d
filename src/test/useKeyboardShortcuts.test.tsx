@@ -80,7 +80,7 @@ describe('useKeyboardShortcuts', () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(useGameStore.getState().ballDamage).toBe(2);
-    expect(useGameStore.getState().score).toBe(950);
+    expect(useGameStore.getState().score).toBe(960);
   });
 
   it('leaves unrelated keys alone', () => {

@@ -2,7 +2,8 @@ import {
   BRICK_COLORS,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
-  WAVE_SCALE_FACTOR,
+  WAVE_HEALTH_SCALE_FACTOR,
+  WAVE_SCORE_SCALE_FACTOR,
 } from './constants';
 import type { Ball, Brick, BrickType } from './types';
 
@@ -25,8 +26,8 @@ const generateBallId = () => `ball-${Date.now()}-${Math.random().toString(36).su
  * @param {number} wave - The current wave number.
  * @returns {number} The scaled value.
  */
-export const scaleForWave = (base: number, wave: number) =>
-  Math.max(1, Math.round(base * (1 + WAVE_SCALE_FACTOR * Math.max(0, wave - 1))));
+export const scaleForWave = (base: number, wave: number, scaleFactor = WAVE_HEALTH_SCALE_FACTOR) =>
+  Math.max(1, Math.round(base * (1 + scaleFactor * Math.max(0, wave - 1))));
 
 /**
  * Creates the initial set of bricks for a given wave.
@@ -48,7 +49,7 @@ export const createInitialBricks = (wave: number): Brick[] => {
       for (let col = 0; col < cols; col++) {
         const baseHealth = (layer + 1) * 3;
         const health = scaleForWave(baseHealth, wave);
-        const baseValue = scaleForWave((layer + 1) * 10, wave);
+        const baseValue = scaleForWave((layer + 1) * 10, wave, WAVE_SCORE_SCALE_FACTOR);
 
         // Determine brick type
         const rand = Math.random();

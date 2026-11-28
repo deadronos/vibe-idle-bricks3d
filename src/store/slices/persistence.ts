@@ -33,6 +33,7 @@ type PersistedState = Pick<
   | 'wave'
   | 'maxWaveReached'
   | 'ballDamage'
+  | 'ballDamageLevel'
   | 'ballSpeed'
   | 'ballCount'
   | 'critChance'
@@ -88,6 +89,7 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
     balls: storageExists ? [] : [createInitialBall(DEFAULT_BALL_SPEED, DEFAULT_BALL_DAMAGE)],
     isPaused: false,
     ballDamage: DEFAULT_BALL_DAMAGE,
+    ballDamageLevel: 1,
     ballSpeed: DEFAULT_BALL_SPEED,
     ballCount: DEFAULT_BALL_COUNT,
     critChance: 0,
@@ -130,6 +132,7 @@ export const createPersistOptions = (
     wave: state.wave,
     maxWaveReached: state.maxWaveReached,
     ballDamage: state.ballDamage,
+    ballDamageLevel: state.ballDamageLevel,
     ballSpeed: state.ballSpeed,
     ballCount: state.ballCount,
     critChance: state.critChance,

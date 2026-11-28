@@ -1,8 +1,10 @@
+import { getLegacyBallDamageLevel } from '../achievements';
 import {
   DEFAULT_BALL_COUNT,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
   DEFAULT_WAVE,
+  MAX_BALL_SPEED,
 } from '../constants';
 import type { Ball, Brick, GameState } from '../types';
 import { clampNumber } from './validators';
@@ -36,7 +38,8 @@ export type RehydrateState = Pick<
   | 'ballCount'
   | 'unlockedAchievements'
   | 'settings'
->;
+> &
+  Partial<Pick<GameState, 'ballDamageLevel'>>;
 
 /**
  * Handles the logic for restoring game state from persisted storage.
@@ -56,7 +59,14 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
   // Validate and clamp values after rehydration
   const wave = clampNumber(state.wave, DEFAULT_WAVE, DEFAULT_WAVE);
   const ballDamage = clampNumber(state.ballDamage, DEFAULT_BALL_DAMAGE, 1);
-  const ballSpeed = clampNumber(state.ballSpeed, DEFAULT_BALL_SPEED, 0.02);
+  const ballDamageLevel =
+    typeof state.ballDamageLevel === 'number' && Number.isFinite(state.ballDamageLevel)
+      ? Math.max(1, Math.floor(state.ballDamageLevel))
+      : getLegacyBallDamageLevel(ballDamage);
+  const ballSpeed = Math.min(
+    clampNumber(state.ballSpeed, DEFAULT_BALL_SPEED, 0.02),
+    MAX_BALL_SPEED
+  );
   const ballCount = clampNumber(state.ballCount, DEFAULT_BALL_COUNT, 1);
   const maxWaveReached = clampNumber(state.maxWaveReached, Math.max(DEFAULT_WAVE, wave), wave);
   const score = clampNumber(state.score, 0, 0);
@@ -93,6 +103,7 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
       wave,
       maxWaveReached,
       ballDamage,
+      ballDamageLevel,
       ballSpeed,
       ballCount,
       unlockedAchievements,
@@ -105,6 +116,7 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
       wave,
       maxWaveReached,
       ballDamage,
+      ballDamageLevel,
       ballSpeed,
       ballCount,
     });
@@ -119,6 +131,7 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
       wave,
       maxWaveReached,
       ballDamage,
+      ballDamageLevel,
       ballSpeed,
       ballCount,
       unlockedAchievements: nextAchievements,
@@ -159,6 +172,7 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
   // force spawn all queued balls so the player doesn't lose purchased balls.
   // Skip this behavior in test environment to keep tests deterministic.
   try {
+    // SAFETY: browsers may omit process, while Node globals are not in the DOM typings.
     const globalProc = globalThis as unknown as { process?: { env?: Record<string, string> } };
     const isTestEnv =
       typeof globalProc.process !== 'undefined' &&
@@ -203,6 +217,7 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
   // Revalidate stats after a frame
   setTimeout(() => {
     const currentState = useGameStore.getState();
+    // SAFETY: browsers may omit process, while Node globals are not in the DOM typings.
     const globalProc = globalThis as unknown as { process?: { env?: Record<string, string> } };
     const isTestEnv =
       typeof globalProc.process !== 'undefined' &&

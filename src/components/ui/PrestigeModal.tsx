@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../../store/gameStore';
-import { PRESTIGE_MIN_WAVE } from '../../store/constants';
+import { PRESTIGE_CRYSTAL_BONUS, PRESTIGE_MIN_WAVE } from '../../store/constants';
 import './PrestigeModal.css';
 
 /**
@@ -31,7 +31,7 @@ export function PrestigeModal({ onClose }: PrestigeModalProps) {
   const reward = getPrestigeReward();
   const canPrestige = reward > 0;
   const multiplierBonus = Math.round((prestigeMultiplier - 1) * 100);
-  const futureMultiplier = 1 + (vibeCrystals + reward) * 0.1;
+  const futureMultiplier = 1 + (vibeCrystals + reward) * PRESTIGE_CRYSTAL_BONUS;
   const futureBonus = Math.round((futureMultiplier - 1) * 100);
 
   const modalRef = React.useRef<HTMLDivElement | null>(null);

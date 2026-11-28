@@ -27,14 +27,22 @@ export const DEFAULT_BALL_SPEED = 0.1;
 export const DEFAULT_BALL_DAMAGE = 1;
 /** Default starting ball count. */
 export const DEFAULT_BALL_COUNT = 1;
-/** Scaling factor for wave difficulty. */
-export const WAVE_SCALE_FACTOR = 0.2;
+/** Scaling factor for wave brick health. */
+export const WAVE_HEALTH_SCALE_FACTOR = 0.08;
+/** Scaling factor for wave score rewards. */
+export const WAVE_SCORE_SCALE_FACTOR = 0.15;
 /** Maximum number of balls allowed. */
 export const MAX_BALL_COUNT = 20;
+/** Maximum ball speed allowed through upgrades and restored saves. */
+export const MAX_BALL_SPEED = 0.3;
+/** Damage multiplier applied by each damage upgrade. */
+export const DAMAGE_UPGRADE_MULTIPLIER = 1.35;
 /** Maximum critical hit chance allowed through upgrades. */
 export const MAX_CRIT_CHANCE = 0.5;
 /** Minimum wave required to prestige. */
 export const PRESTIGE_MIN_WAVE = 5;
+/** Permanent score multiplier gained per Vibe Crystal. */
+export const PRESTIGE_CRYSTAL_BONUS = 0.25;
 
 /**
  * Key used for local storage persistence.

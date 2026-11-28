@@ -11,6 +11,7 @@ export type AchievementView = Pick<
   | 'wave'
   | 'maxWaveReached'
   | 'ballDamage'
+  | 'ballDamageLevel'
   | 'ballSpeed'
   | 'ballCount'
   | 'critChance'
@@ -25,6 +26,9 @@ export type AchievementView = Pick<
  */
 export const getBallSpeedLevel = (speed: number) =>
   Math.round((speed - DEFAULT_BALL_SPEED) / 0.02) + 1;
+
+/** Legacy saves stored damage as a level because each upgrade added exactly one. */
+export const getLegacyBallDamageLevel = (ballDamage: number) => Math.max(1, Math.floor(ballDamage));
 
 /**
  * Creates a view of the game state for achievement checking, potentially overriding some values.
@@ -42,6 +46,7 @@ export const getAchievementView = (
   wave: overrides.wave ?? state.wave,
   maxWaveReached: overrides.maxWaveReached ?? state.maxWaveReached,
   ballDamage: overrides.ballDamage ?? state.ballDamage,
+  ballDamageLevel: overrides.ballDamageLevel ?? state.ballDamageLevel,
   ballSpeed: overrides.ballSpeed ?? state.ballSpeed,
   ballCount: overrides.ballCount ?? state.ballCount,
   critChance: overrides.critChance ?? state.critChance,
@@ -69,7 +74,10 @@ export const meetsAchievement = (achievement: AchievementDefinition, state: Achi
         return getBallSpeedLevel(state.ballSpeed) >= achievement.threshold;
       }
       if (achievement.metric === 'ballDamage') {
-        return state.ballDamage >= achievement.threshold;
+        return (
+          (state.ballDamageLevel ?? getLegacyBallDamageLevel(state.ballDamage)) >=
+          achievement.threshold
+        );
       }
       if (achievement.metric === 'ballCount') {
         return state.ballCount >= achievement.threshold;

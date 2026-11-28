@@ -1,6 +1,7 @@
 import type { Vector3Tuple } from 'three';
 import type { Ball, Brick } from '../store/types';
-import { BRICK_SIZE } from './collision/constants';
+import { MAX_BALL_SPEED } from '../store/constants';
+import { BRICK_HALF_SIZE, BRICK_SIZE } from './collision/constants';
 import {
   clampDelta as clampDeltaImpl,
   reflectIfOutOfBounds as reflectIfOutOfBoundsImpl,
@@ -56,60 +57,76 @@ export const stepBallFrame = (
   bricks: Brick[]
 ): BallFrameResult => {
   const frameScale = clampDelta(delta) * 60;
-  const velocity: Vector3Tuple = [ball.velocity[0], ball.velocity[1], ball.velocity[2]];
-
-  let nextX = ball.position[0] + velocity[0] * frameScale;
-  let nextY = ball.position[1] + velocity[1] * frameScale;
-  let nextZ = ball.position[2] + velocity[2] * frameScale;
-
+  const inputSpeed = Math.hypot(ball.velocity[0], ball.velocity[1], ball.velocity[2]);
+  const speed = Math.min(inputSpeed, MAX_BALL_SPEED);
+  const speedScale = inputSpeed > 0 ? speed / inputSpeed : 0;
+  const velocity: Vector3Tuple = [
+    ball.velocity[0] * speedScale,
+    ball.velocity[1] * speedScale,
+    ball.velocity[2] * speedScale,
+  ];
   const bounds = {
     x: arena.width / 2 - ball.radius,
     y: arena.height / 2 - ball.radius,
     z: arena.depth / 2 - ball.radius,
   };
-
-  const xWall = reflectIfOutOfBounds(nextX, bounds.x);
-  if (xWall.reflected) {
-    velocity[0] *= -1;
-    nextX = xWall.value;
-  }
-
-  const yWall = reflectIfOutOfBounds(nextY, bounds.y);
-  if (yWall.reflected) {
-    velocity[1] *= -1;
-    nextY = yWall.value;
-  }
-
-  const zWall = reflectIfOutOfBounds(nextZ, bounds.z);
-  if (zWall.reflected) {
-    velocity[2] *= -1;
-    nextZ = zWall.value;
-  }
-
+  // Keep each movement below the smallest brick thickness so collisions cannot be skipped.
+  const steps = Math.max(1, Math.ceil((speed * frameScale) / BRICK_HALF_SIZE.y));
+  const stepScale = frameScale / steps;
+  let nextPosition: Vector3Tuple = [...ball.position];
   let hitBrickId: string | undefined;
 
-  for (const brick of bricks) {
-    const collision = resolveBrickCollision(
-      { x: nextX, y: nextY, z: nextZ, radius: ball.radius },
-      brick
-    );
+  for (let step = 0; step < steps; step++) {
+    let [nextX, nextY, nextZ] = nextPosition;
+    nextX += velocity[0] * stepScale;
+    nextY += velocity[1] * stepScale;
+    nextZ += velocity[2] * stepScale;
 
-    if (!collision.hit) continue;
-
-    if (collision.axis === 'x') {
+    const xWall = reflectIfOutOfBounds(nextX, bounds.x);
+    if (xWall.reflected) {
       velocity[0] *= -1;
-    } else if (collision.axis === 'y') {
-      velocity[1] *= -1;
-    } else {
-      velocity[2] *= -1;
+      nextX = xWall.value;
     }
 
-    hitBrickId = collision.brickId;
-    break;
+    const yWall = reflectIfOutOfBounds(nextY, bounds.y);
+    if (yWall.reflected) {
+      velocity[1] *= -1;
+      nextY = yWall.value;
+    }
+
+    const zWall = reflectIfOutOfBounds(nextZ, bounds.z);
+    if (zWall.reflected) {
+      velocity[2] *= -1;
+      nextZ = zWall.value;
+    }
+
+    nextPosition = [nextX, nextY, nextZ];
+
+    for (const brick of bricks) {
+      const collision = resolveBrickCollision(
+        { x: nextX, y: nextY, z: nextZ, radius: ball.radius },
+        brick
+      );
+
+      if (!collision.hit) continue;
+
+      if (collision.axis === 'x') {
+        velocity[0] *= -1;
+      } else if (collision.axis === 'y') {
+        velocity[1] *= -1;
+      } else {
+        velocity[2] *= -1;
+      }
+
+      hitBrickId = collision.brickId;
+      break;
+    }
+
+    if (hitBrickId) break;
   }
 
   return {
-    nextPosition: [nextX, nextY, nextZ],
+    nextPosition,
     nextVelocity: velocity,
     hitBrickId,
   };

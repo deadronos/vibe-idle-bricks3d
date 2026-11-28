@@ -3,6 +3,7 @@ import {
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
   DEFAULT_WAVE,
+  PRESTIGE_CRYSTAL_BONUS,
   PRESTIGE_MIN_WAVE,
 } from '../../constants';
 import { createInitialBall, createInitialBricks } from '../../createInitials';
@@ -16,7 +17,7 @@ import { buildInitialState } from '../persistence';
  */
 export const calculatePrestigeReward = (maxWaveReached: number): number => {
   if (maxWaveReached < PRESTIGE_MIN_WAVE) return 0;
-  return Math.max(0, Math.floor(Math.sqrt(maxWaveReached - 1)));
+  return 5 * (maxWaveReached - PRESTIGE_MIN_WAVE + 1);
 };
 
 /**
@@ -44,7 +45,7 @@ export const createPrestigeSlice: GameStoreSlice<{
 
       const vibeCrystals = state.vibeCrystals + reward;
       const prestigeLevel = state.prestigeLevel + 1;
-      const prestigeMultiplier = 1 + vibeCrystals * 0.1;
+      const prestigeMultiplier = 1 + vibeCrystals * PRESTIGE_CRYSTAL_BONUS;
 
       return {
         ...buildInitialState(),

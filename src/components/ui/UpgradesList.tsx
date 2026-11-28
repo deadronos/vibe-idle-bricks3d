@@ -1,5 +1,5 @@
 import { useGameStore } from '../../store/gameStore';
-import { MAX_BALL_COUNT, MAX_CRIT_CHANCE } from '../../store/constants';
+import { MAX_BALL_COUNT, MAX_BALL_SPEED, MAX_CRIT_CHANCE } from '../../store/constants';
 
 export function UpgradesList() {
   const score = useGameStore((state) => state.score);
@@ -14,6 +14,7 @@ export function UpgradesList() {
   const ballCost = useGameStore((state) => state.getBallCountCost());
   const critCost = useGameStore((state) => state.getCritChanceCost());
   const critChance = useGameStore((state) => state.critChance);
+  const ballSpeed = useGameStore((state) => state.ballSpeed);
 
   return (
     <>
@@ -32,12 +33,14 @@ export function UpgradesList() {
       <button
         className="upgrade-button"
         onClick={upgradeBallSpeed}
-        disabled={score < speedCost}
+        disabled={score < speedCost || ballSpeed >= MAX_BALL_SPEED}
         aria-label={`Upgrade Ball Speed — costs ${speedCost.toLocaleString()} points`}
       >
         <div className="upgrade-info">
           <span className="upgrade-name">💨 Ball Speed</span>
-          <span className="upgrade-cost">{speedCost.toLocaleString()} pts</span>
+          <span className="upgrade-cost">
+            {ballSpeed >= MAX_BALL_SPEED ? 'MAX' : `${speedCost.toLocaleString()} pts`}
+          </span>
         </div>
       </button>
 
