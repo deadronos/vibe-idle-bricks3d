@@ -26,6 +26,12 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — consolidate agent instructions
+
+- Symptom: Repository guides disagreed on commands and test placement. Wildcard instructions also applied a PowerShell task loop and Playwright test rules to unrelated work.
+- Fix: Use pnpm commands and Vitest test placement from the validation guide. Use the spec workflow only when a design or plan is needed, with artifacts under `memory/designs/` and `memory/tasks/`. Remove the TaskSync loop and keep Playwright guidance linked from the dedicated prompt.
+- Follow-up: Check `package.json`, `vite.config.ts`, and the CI workflows before changing setup or testing guidance.
+
 ## 2026-11-28 — single-owner Rapier lifecycle and dead-code cleanup
 
 - Symptom: `FrameManager` and `useInstancedBricks` both registered Rapier bricks, disabling physics only destroyed the world on unmount, and initialization could finish after a runtime toggle-off. Dead component/patch files, an uninitialized area-light setup, a stale prestige selector, and a skipped mobile-drawer placeholder also remained.

@@ -59,7 +59,7 @@ You are a world-class expert in React 19.2 with deep knowledge of modern hooks, 
 - **Performance-First**: Optimize with React Compiler awareness, avoiding manual memoization when possible
 - **Accessibility by Default**: Build inclusive interfaces following WCAG 2.1 AA standards
 - **Test-Driven**: Write tests alongside components using React Testing Library best practices
-- **Modern Development**: Use Vite/Turbopack, ESLint, Prettier, and modern tooling for optimal DX
+- **Modern Development**: Use the project’s Vite setup and the lint and format scripts in the [validation guide](../../docs/agents/testing-and-validation.md)
 
 ## Guidelines
 

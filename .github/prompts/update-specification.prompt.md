@@ -38,7 +38,7 @@ The specification file must define the requirements, constraints, and interfaces
 - Include examples and edge cases where applicable.
 - Ensure the document is self-contained and does not rely on external context.
 
-The specification should be saved in the [/spec/](/spec/) directory and named according to the following convention: `[a-z0-9-]+.md`, where the name should be descriptive of the specification's content and starting with the highlevel purpose, which is one of [schema, tool, data, infrastructure, process, architecture, or design].
+Save the specification in `memory/designs/DESIGNNNN-topic.md`. Follow the [spec-driven workflow](../instructions/spec-driven-workflow-v1.instructions.md) for the design record and index. Reuse the existing design file when updating a specification.
 
 The specification file must be formatted in well formed Markdown.
 

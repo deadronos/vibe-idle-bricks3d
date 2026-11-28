@@ -70,10 +70,7 @@ Plans must consist of discrete, atomic phases containing executable tasks. Each 
 
 When creating plan files:
 
-- Save implementation plan files in `/plan/` directory
-- Use naming convention: `[purpose]-[component]-[version].md`
-- Purpose prefixes: `upgrade|refactor|feature|data|infrastructure|process|architecture|design`
-- Example: `upgrade-system-command-4.md`, `feature-auth-module-1.md`
+- Record the plan in the relevant `memory/tasks/TASKNNN-topic.md` file. Follow the [Memory Bank conventions](../instructions/memory-bank.instructions.md) for IDs and indexing.
 - File must be valid Markdown with proper front matter structure
 
 ## Mandatory Template Structure

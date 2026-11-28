@@ -1,30 +1,10 @@
 ---
-name: memory-bank
-applyTo: '**'
-tools:
-  [
-    'createFile',
-    'appendFile',
-    'readFile',
-    'deleteFile',
-    'listFiles',
-    'searchFiles',
-    'updateFile',
-    'getFileContent',
-    'getFileMetadata',
-    'thinking',
-    'plan',
-    'memoryBank',
-    'memoryBankUpdate',
-    'taskManagement',
-  ]
+description: 'Conventions for Idle Bricks 3D design records and task tracking'
 ---
-
-Coding standards, domain knowledge, and preferences that AI should follow.
 
 # Memory Bank
 
-This guidance assumes an agent that does not persist state across sessions; use the Memory Bank to preserve important project context. After a session reset, agents should consult the Memory Bank files relevant to the task. It is recommended to review core Memory Bank files at the start of work, but follow system/developer policies about what to read or persist.
+Use the Memory Bank for project context, design decisions, and ongoing task status. Read the files relevant to the task.
 
 ## Memory Bank Structure
 
@@ -160,7 +140,7 @@ flowchart TD
     Start[Update Process]
 
     subgraph Process
-        P1[Review ALL Files]
+        P1[Review relevant files]
         P2[Document Current State]
         P3[Clarify Next Steps]
         P4[Update instructions]
@@ -173,40 +153,7 @@ flowchart TD
 
 Note: When triggered by **update memory bank**, prefer reviewing the most relevant files first (activeContext.md, progress.md, tasks/\_index.md). A full review of every memory file is recommended only when the user explicitly requests it or when a thorough audit is necessary.
 
-## Project Intelligence (instructions)
-
-The instructions files are my learning journal for each project. It captures important patterns, preferences, and project intelligence that help me work more effectively. As I work with you and the project, I'll discover and document key insights that aren't obvious from the code alone.
-
-```mermaid
-flowchart TD
-    Start{Discover New Pattern}
-
-    subgraph Learn [Learning Process]
-        D1[Identify Pattern]
-        D2[Validate with User]
-        D3[Document in instructions]
-    end
-
-    subgraph Apply [Usage]
-        A1[Read instructions]
-        A2[Apply Learned Patterns]
-        A3[Improve Future Work]
-    end
-
-    Start --> Learn
-    Learn --> Apply
-```
-
-### What to Capture
-
-- Critical implementation paths
-- User preferences and workflow
-- Project-specific patterns
-- Known challenges
-- Evolution of project decisions
-- Tool usage patterns
-
-The format is flexible - focus on capturing valuable insights that help me work more effectively with you and the project. Think of instructions as a living documents that grows smarter as we work together.
+Record reusable fixes and workflow lessons in the [learning log](../../docs/agents/learning-log.md).
 
 ## Tasks Management
 

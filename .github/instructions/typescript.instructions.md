@@ -1,11 +1,9 @@
 ---
-description: 'Guidelines for TypeScript Development targeting TypeScript 5.x and ES2022 output'
-applyTo: '**/*.ts'
+description: 'TypeScript development guidelines'
+applyTo: '**/*.ts, **/*.tsx'
 ---
 
 # TypeScript Development
-
-> These instructions assume projects are built with TypeScript 5.x (or newer) compiling to an ES2022 JavaScript baseline. Adjust guidance if your runtime requires older language targets or down-level transpilation.
 
 ## Core Intent
 
@@ -16,7 +14,7 @@ applyTo: '**/*.ts'
 
 ## General Guardrails
 
-- Target TypeScript 5.x / ES2022 and prefer native features over polyfills.
+- Follow the TypeScript version and targets in the project manifest and tsconfig files. Prefer native features over polyfills.
 - Use pure ES modules; never emit `require`, `module.exports`, or CommonJS helpers.
 - Rely on the project's build, lint, and test scripts unless asked otherwise.
 - Note design trade-offs when intent is not obvious.
@@ -36,7 +34,7 @@ applyTo: '**/*.ts'
 
 ## Formatting & Style
 
-- Run the repository's lint/format scripts (e.g., `npm run lint`) before submitting.
+- Run the repository's lint/format scripts from the [validation guide](../../docs/agents/testing-and-validation.md) before submitting.
 - Match the project's indentation, quote style, and trailing comma rules.
 - Keep functions focused; extract helpers when logic branches grow.
 - Favor immutable data and pure functions when practical.

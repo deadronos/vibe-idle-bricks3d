@@ -36,7 +36,7 @@ Before using this prompt, ensure you have the complete testing workflow artifact
 
 1. **Feature PRD**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}.md`
 2. **Technical Breakdown**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}/technical-breakdown.md`
-3. **Implementation Plan**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}/implementation-plan.md`
+3. **Implementation Plan**: the relevant `memory/tasks/TASKNNN-topic.md` record
 
 ### Related Planning Prompts
 

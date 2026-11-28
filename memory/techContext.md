@@ -3,7 +3,7 @@
 ## Stack
 
 - React 19.x
-- TypeScript 6.x
+- TypeScript
 - React Three Fiber (R3F)
 - Three.js
 - Zustand
@@ -12,9 +12,7 @@
 
 ## Dev setup
 
-- npm install or corepack pnpm install
-- npm run dev to start
-- npm run build to produce production assets
+See the [validation guide](../docs/agents/testing-and-validation.md) for installation and checks. Start the dev server with `pnpm run dev`.
 
 ## Runtime persistence
 
