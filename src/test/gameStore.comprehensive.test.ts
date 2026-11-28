@@ -643,10 +643,18 @@ describe('Game Store - Comprehensive Tests', () => {
         resetToKnownState({ score: 10000 });
       });
 
-      it('should increase ball damage by 1', () => {
+      it('should increase ball damage by at least 35%', () => {
         const initialDamage = useGameStore.getState().ballDamage;
         useGameStore.getState().upgradeBallDamage();
-        expect(useGameStore.getState().ballDamage).toBe(initialDamage + 1);
+        expect(useGameStore.getState().ballDamage).toBeGreaterThanOrEqual(initialDamage * 1.35);
+      });
+
+      it('should apply each damage upgrade in a bulk purchase', () => {
+        resetToKnownState({ score: 10000, buyMultiplier: 10 });
+        useGameStore.getState().upgradeBallDamage();
+        const state = useGameStore.getState();
+        expect(state.ballDamage).toBe(30);
+        expect(state.ballDamageLevel).toBe(11);
       });
 
       it('should deduct the correct cost', () => {
@@ -681,7 +689,9 @@ describe('Game Store - Comprehensive Tests', () => {
 
         useGameStore.getState().upgradeBallDamage();
 
-        expect(useGameStore.getState().ballDamage).toBe(initialDamage + 1);
+        expect(useGameStore.getState().ballDamage).toBe(
+          Math.max(initialDamage + 1, Math.round(initialDamage * 1.35))
+        );
         expect(useGameStore.getState().score).toBe(0);
       });
     });

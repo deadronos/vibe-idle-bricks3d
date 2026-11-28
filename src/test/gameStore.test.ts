@@ -164,7 +164,9 @@ describe('Game Store', () => {
       useGameStore.getState().upgradeBallDamage();
 
       const newState = useGameStore.getState();
-      expect(newState.ballDamage).toBe(initialDamage + 1);
+      expect(newState.ballDamage).toBe(
+        Math.max(initialDamage + 1, Math.round(initialDamage * 1.35))
+      );
       expect(newState.score).toBe(10000 - cost);
     });
 

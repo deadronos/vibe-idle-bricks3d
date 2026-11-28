@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — rebalance progression and guard high-speed collision
+
+- Symptom: additive damage quickly fell behind wave health while exponential upgrade costs outpaced linear score rewards; unrestricted Euler movement could skip bricks, and Wave 5 prestige awarded only a 10% permanent bonus.
+- Fix: lower wave health scaling to 8% per wave and score scaling to 15%; rebalance upgrade bases/rates and apply at least 35% damage growth per level. Persist an explicit damage level with legacy-save fallback, cap ball speed at 0.3, and sub-step collision movement below the thinnest brick dimension. Wave 5 prestige now awards five crystals at 25% score bonus each.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: progression, rehydration, UI, and high-speed collision tests cover bulk damage purchases, the speed cap, legacy saves, prestige rewards, and tunneling prevention.
+
 ## 2026-11-28 — idle instanced particle uploads and selective bloom
 
 - Symptom: `ParticleSystem` rewrote every instance matrix each frame, scanned the full pool with `.find()` for each spawn, and had no emissive color; Bloom's `0.15` luminance threshold also bloomed ordinary scene highlights.

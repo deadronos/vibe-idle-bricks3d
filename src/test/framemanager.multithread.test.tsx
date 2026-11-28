@@ -80,6 +80,6 @@ describe('FrameManager multithread fallback', () => {
 
     expect(mocks.runtime.tickSimulation).not.toHaveBeenCalled();
     expect(allocations).not.toHaveBeenCalled();
-    expect(useGameStore.getState().balls[0].position).toEqual([1, 0, 0]);
+    expect(useGameStore.getState().balls[0].position).toEqual([0.3, 0, 0]);
   });
 });

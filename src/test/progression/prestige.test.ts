@@ -23,8 +23,8 @@ describe('prestige slice', () => {
       expect(calculatePrestigeReward(1)).toBe(0);
       expect(calculatePrestigeReward(2)).toBe(0);
       expect(calculatePrestigeReward(4)).toBe(0);
-      expect(calculatePrestigeReward(5)).toBe(2); // sqrt(4) = 2
-      expect(calculatePrestigeReward(10)).toBe(3); // sqrt(9) = 3
+      expect(calculatePrestigeReward(5)).toBe(5);
+      expect(calculatePrestigeReward(10)).toBe(30);
     });
   });
 
@@ -47,14 +47,14 @@ describe('prestige slice', () => {
       const updater = mockSet.mock.calls[0][0];
       const result = updater(state);
 
-      expect(result.vibeCrystals).toBe(2);
+      expect(result.vibeCrystals).toBe(5);
       expect(result.prestigeLevel).toBe(1);
-      expect(result.prestigeMultiplier).toBe(1.2); // 1 + 2 * 0.1
+      expect(result.prestigeMultiplier).toBe(2.25); // 1 + 5 * 0.25
       expect(result.unlockedAchievements).toBe(state.unlockedAchievements);
       expect(result.settings).toBe(state.settings);
       expect(result.balls[0].id).toBe('initial-ball');
       expect(result.bricks[0].id).toBe('brick1');
-      expect(result.latestAnnouncement).toContain('Prestiged: +2');
+      expect(result.latestAnnouncement).toContain('Prestiged: +5');
     });
 
     it('should not prestige below Wave 5', () => {

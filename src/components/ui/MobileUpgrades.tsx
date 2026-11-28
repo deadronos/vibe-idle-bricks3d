@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '../../store/gameStore';
-import { MAX_BALL_COUNT } from '../../store/constants';
+import { MAX_BALL_COUNT, MAX_BALL_SPEED } from '../../store/constants';
 import { PrestigeModal } from './PrestigeModal';
 import { UpgradesList } from './UpgradesList';
 import type { BuyMultiplier } from '../../store/types';
@@ -14,6 +14,7 @@ import type { BuyMultiplier } from '../../store/types';
 export function MobileUpgrades() {
   const score = useGameStore((state) => state.score);
   const ballCount = useGameStore((state) => state.ballCount);
+  const ballSpeed = useGameStore((state) => state.ballSpeed);
   const vibeCrystals = useGameStore((state) => state.vibeCrystals);
   const buyMultiplier = useGameStore((state) => state.buyMultiplier || 1);
   const setBuyMultiplier = useGameStore((state) => state.setBuyMultiplier);
@@ -108,7 +109,7 @@ export function MobileUpgrades() {
         <button
           className="upgrade-button quick-upgrade"
           onClick={() => upgradeBallSpeed()}
-          disabled={score < speedCost}
+          disabled={score < speedCost || ballSpeed >= MAX_BALL_SPEED}
           aria-label={`Upgrade Ball Speed — costs ${speedCost.toLocaleString()} points`}
         >
           💨

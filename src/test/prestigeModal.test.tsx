@@ -27,6 +27,13 @@ describe('PrestigeModal', () => {
     expect(screen.getByText(/Vibe Crystals:/)).toBeDefined();
   });
 
+  it('shows the reward and permanent crystal bonus', () => {
+    render(<PrestigeModal onClose={() => {}} />);
+
+    expect(screen.getByText(/Prestige now to earn/).textContent).toContain('30 Vibe Crystals');
+    expect(screen.getByText(/New multiplier:/).textContent).toContain('+800%');
+  });
+
   it('shows the Wave 5 requirement and disables prestige below it', () => {
     useGameStore.setState({ maxWaveReached: 4 });
     render(<PrestigeModal onClose={() => {}} />);

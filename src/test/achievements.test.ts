@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkAndUnlockAchievements,
   getAchievementView,
+  getLegacyBallDamageLevel,
   getBallSpeedLevel,
   meetsAchievement,
 } from '../store/achievements';
@@ -72,6 +73,23 @@ describe('achievements helpers', () => {
   it('calculates ball speed levels from the default speed', () => {
     expect(getBallSpeedLevel(DEFAULT_BALL_SPEED)).toBe(1);
     expect(getBallSpeedLevel(DEFAULT_BALL_SPEED + 0.08)).toBe(5);
+  });
+
+  it('reads legacy damage levels from old additive saves', () => {
+    expect(getLegacyBallDamageLevel(1)).toBe(1);
+    expect(getLegacyBallDamageLevel(2)).toBe(2);
+    expect(getLegacyBallDamageLevel(4)).toBe(4);
+  });
+
+  it('meets damage upgrade achievements using the stored level', () => {
+    const damageAchievement = ACHIEVEMENTS.find(
+      (achievement) => achievement.id === 'upgrade-damage-5'
+    );
+    expect(damageAchievement).toBeDefined();
+    if (!damageAchievement) return;
+
+    const view = getAchievementView(makeState({ ballDamage: 4, ballDamageLevel: 5 }));
+    expect(meetsAchievement(damageAchievement, view)).toBe(true);
   });
 
   it('meets wave achievements when maxWaveReached satisfies the threshold', () => {
