@@ -17,7 +17,9 @@ export function ComboDisplay() {
 
   return (
     <div className="combo-display">
-      <div className="combo-count">{comboCount}x Combo!</div>
+      <div key={comboCount} className="combo-count">
+        {comboCount}x Combo!
+      </div>
       <div className="combo-bonus">+{bonusPercent}% Damage</div>
     </div>
   );
