@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — guard global shortcuts during UI interaction
+
+- Symptom: Space and U triggered game shortcuts while users were operating form controls or an open modal.
+- Fix: ignore both shortcuts when their target or focused element is inside an input, select, textarea, button, or contenteditable region, or when any `[role="dialog"]` is present.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/useKeyboardShortcuts.test.tsx` covers each control, nested button/contenteditable content, open dialogs, focused-element fallback, and normal shortcut behavior.
+
 ## 2026-11-28 — keep frame physics out of React scene subscriptions
 
 - Symptom: non-Rapier physics replaced the Zustand ball array every frame, re-rendering `GameScene` and allocating undisposed arena edge geometry 60 times per second.
