@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import { UI } from './components/ui/UI';
-import { PerfOverlay } from './components/PerfOverlay';
 
 const GameScene = lazy(() =>
   import('./components/GameScene').then((module) => ({ default: module.GameScene }))
@@ -8,7 +7,7 @@ const GameScene = lazy(() =>
 
 /**
  * Root component of the application.
- * Composes the main game scene, user interface, and performance overlay.
+ * Composes the main game scene and user interface.
  *
  * @returns {JSX.Element} The rendered application.
  */
@@ -19,7 +18,6 @@ function App() {
         <GameScene />
       </Suspense>
       <UI />
-      <PerfOverlay />
     </div>
   );
 }
