@@ -33,6 +33,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: `src/test/ParticleSystem.test.tsx` covers idle uploads, pool capacity/reuse, search-free spawning, and emissive styling; `src/test/gameScene.rendering.test.tsx` guards the Bloom threshold.
 
+## 2026-11-28 — pool imperative floating damage labels
+
+- Symptom: floating damage numbers cloned vectors and called React `setItems` every frame, while each label allocated an `Euler` and registered a separate frame loop; brick-colored fills were hard to read.
+- Fix: render one fixed pool of Drei text meshes, mutate their transforms/opacity from one `useFrame` with reusable scratch objects, and use white/cyan normal labels plus larger gold critical labels. Critical-hit metadata now travels with batched damage into the effect event.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/floatingText.test.tsx` guards the single frame loop, no frame-driven React renders, pool reuse, fading/billboarding, and critical styling; `src/test/progression/hits.test.ts` guards critical event propagation.
+
 ## 2026-11-28 — guard global shortcuts during UI interaction
 
 - Symptom: Space and U triggered game shortcuts while users were operating form controls or an open modal.
