@@ -49,7 +49,7 @@ export function GameScene() {
           <EffectComposer>
             <Bloom
               intensity={bloomIntensity}
-              luminanceThreshold={0.15}
+              luminanceThreshold={0.85}
               luminanceSmoothing={0.9}
               mipmapBlur
             />
