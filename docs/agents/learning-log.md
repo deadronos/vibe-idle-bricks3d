@@ -33,6 +33,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: `src/test/useKeyboardShortcuts.test.tsx` covers each control, nested button/contenteditable content, open dialogs, focused-element fallback, and normal shortcut behavior.
 
+## 2026-11-28 — desktop HUD panel layout regression coverage
+
+- Symptom: the desktop upgrades panel relied on a content-driven `min-width` and independent viewport centering, which allowed it to crowd the arena and nearly touch the stats panel.
+- Fix: constrain the upgrades width and group the desktop stats, upgrades, and achievements panels in one scrollable right-side flex stack with consistent gaps; give the instructions a translucent, higher-contrast pill.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/ui.desktopHud.test.tsx` checks the desktop panel grouping, width constraints, instruction styling, and compact HUD behavior without changing the mobile media-query rules.
+
 ## 2026-11-28 — keep frame physics out of React scene subscriptions
 
 - Symptom: non-Rapier physics replaced the Zustand ball array every frame, re-rendering `GameScene` and allocating undisposed arena edge geometry 60 times per second.
