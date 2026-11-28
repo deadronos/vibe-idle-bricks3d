@@ -30,10 +30,9 @@ Before using this prompt, ensure you have:
 
 ### Core Feature Documents
 
-1. **Feature PRD**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}.md`
-2. **Technical Breakdown**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}/technical-breakdown.md`
+1. **Feature Requirements**: `memory/requirements.md` (or the relevant feature specification)
+2. **Technical Design**: the relevant `memory/designs/DESIGNNNN-topic.md` record
 3. **Implementation Plan**: the relevant `memory/tasks/TASKNNN-topic.md` record
-4. **GitHub Project Plan**: `/docs/ways-of-work/plan/{epic-name}/{feature-name}/project-plan.md`
 
 ## Output Format
 
