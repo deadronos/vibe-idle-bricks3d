@@ -2,6 +2,7 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RapierWorld, BallState } from '../engine/rapier/rapierWorld';
+import type { Ball as BallType } from '../store/types';
 import { getWorld as getRapierWorld } from '../engine/rapier/rapierRuntime';
 import { useGameStore } from '../store/gameStore';
 import { getRenderingOptions } from './GameScene/utils';
@@ -14,6 +15,8 @@ interface BallsInstancedProps {
   world?: RapierWorld | null;
   /** Maximum number of balls to support. Defaults to 128. */
   maxInstances?: number;
+  /** Ball entities used for per-instance colors. */
+  balls?: BallType[];
   /** Radius of the balls. Defaults to 0.25. */
   radius?: number;
   /** Number of segments for the sphere geometry. Defaults based on quality settings. */
@@ -30,14 +33,16 @@ interface BallsInstancedProps {
 export function BallsInstanced({
   world,
   maxInstances = 128,
+  balls = [],
   radius = 0.25,
   geometrySegments,
 }: BallsInstancedProps) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  // Optimization: Removed idToIndex Map and per-frame Set allocation.
-  // Since all balls are visually identical, we can assign instances 0..N directly.
+  // Instance indices follow physics state order; colors are looked up by ball id.
   const tmpMat = useMemo(() => new THREE.Matrix4(), []);
   const tmpScale = useMemo(() => new THREE.Vector3(), []);
+  const tmpColor = useMemo(() => new THREE.Color(), []);
+  const ballColors = useMemo(() => new Map(balls.map((ball) => [ball.id, ball.color])), [balls]);
   const settings = useGameStore((state) => state.settings);
   const { computedQuality } = useMemo(() => getRenderingOptions(settings), [settings]);
   const segments =
@@ -67,10 +72,18 @@ export function BallsInstanced({
       tmpMat.scale(tmpScale.set(radius, radius, radius));
 
       meshRef.current.setMatrixAt(i, tmpMat);
+
+      const color = ballColors.get(s.id);
+      if (color !== undefined) {
+        meshRef.current.setColorAt(i, tmpColor.set(color));
+      }
     }
 
     if (count > 0) {
       meshRef.current.instanceMatrix.needsUpdate = true;
+      if (meshRef.current.instanceColor) {
+        meshRef.current.instanceColor.needsUpdate = true;
+      }
     }
   });
 
@@ -84,8 +97,8 @@ export function BallsInstanced({
       ]}
       castShadow={computedQuality !== 'low'}
     >
-      <sphereGeometry args={[radius, segments, segments]} />
-      <meshStandardMaterial color="white" />
+      <sphereGeometry args={[1, segments, segments]} />
+      <meshStandardMaterial vertexColors />
     </instancedMesh>
   );
 }
