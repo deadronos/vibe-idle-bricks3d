@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — idle instanced particle uploads and selective bloom
+
+- Symptom: `ParticleSystem` rewrote every instance matrix each frame, scanned the full pool with `.find()` for each spawn, and had no emissive color; Bloom's `0.15` luminance threshold also bloomed ordinary scene highlights.
+- Fix: initialize a free-index stack and `activeCount`, hide the pool once, reuse expired slots, and return before matrix/color uploads when no particles are active. Give particles a white emissive color and raise Bloom's luminance threshold to `0.85`.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/ParticleSystem.test.tsx` covers idle uploads, pool capacity/reuse, search-free spawning, and emissive styling; `src/test/gameScene.rendering.test.tsx` guards the Bloom threshold.
+
 ## 2026-11-28 — pool imperative floating damage labels
 
 - Symptom: floating damage numbers cloned vectors and called React `setItems` every frame, while each label allocated an `Euler` and registered a separate frame loop; brick-colored fills were hard to read.
