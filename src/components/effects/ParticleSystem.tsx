@@ -26,6 +26,8 @@ export type ParticleSystemProps = {
 export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: ParticleSystemProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const activeCount = useRef(0);
+  const freeIndices = useRef<number[]>([]);
 
   // Particle state
   const particles = useRef<
@@ -50,7 +52,18 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
       scale: 1,
       active: false,
     }));
-  }, [maxParticles]);
+    activeCount.current = 0;
+    freeIndices.current = Array.from({ length: count }, (_, index) => count - index - 1);
+
+    // InstancedMesh starts with identity matrices, so hide the unused pool once.
+    const mesh = meshRef.current;
+    if (mesh) {
+      dummy.position.set(0, -1000, 0);
+      dummy.updateMatrix();
+      for (let i = 0; i < count; i++) mesh.setMatrixAt(i, dummy.matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }, [maxParticles, dummy]);
 
   useEffect(() => {
     const handleEffect = (event: EffectEvent) => {
@@ -59,11 +72,12 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
         const speed = event.type === 'brick_destroy' ? 5 : 2;
 
         for (let i = 0; i < count; i++) {
-          // Find inactive particle
-          const particle = particles.current.find((p) => !p.active);
-          if (!particle) break;
+          const index = freeIndices.current.pop();
+          if (index === undefined) break;
+          const particle = particles.current[index];
 
           particle.active = true;
+          activeCount.current += 1;
           particle.life = PARTICLE_LIFE;
           particle.position.set(...event.position);
           particle.color.set(event.color);
@@ -84,17 +98,11 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
   }, []);
 
   useFrame((_state, delta) => {
-    if (!meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!mesh || activeCount.current === 0) return;
 
-    // track active particles if needed (not currently used)
     particles.current.forEach((particle, i) => {
-      if (!particle.active) {
-        // Hide inactive particles
-        dummy.position.set(0, -1000, 0);
-        dummy.updateMatrix();
-        meshRef.current!.setMatrixAt(i, dummy.matrix);
-        return;
-      }
+      if (!particle.active) return;
 
       // Update physics
       particle.life -= delta;
@@ -103,19 +111,24 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
 
       if (particle.life <= 0) {
         particle.active = false;
+        activeCount.current -= 1;
+        freeIndices.current.push(i);
+
+        dummy.position.set(0, -1000, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
       } else {
-        // (count intentionally not tracked)
         dummy.position.copy(particle.position);
         const scale = particle.scale * (particle.life / PARTICLE_LIFE);
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
-        meshRef.current!.setMatrixAt(i, dummy.matrix);
-        meshRef.current!.setColorAt(i, particle.color);
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, particle.color);
       }
     });
 
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 
   const instancedArgs: [THREE.BufferGeometry | undefined, THREE.Material | undefined, number] = [
@@ -127,7 +140,12 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
   return (
     <instancedMesh ref={meshRef} args={instancedArgs}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial vertexColors toneMapped={false} emissiveIntensity={2} />
+      <meshStandardMaterial
+        vertexColors
+        toneMapped={false}
+        emissive="#ffffff"
+        emissiveIntensity={2}
+      />
     </instancedMesh>
   );
 }
