@@ -151,6 +151,7 @@ export const createHitsSlice: GameStoreSlice<{
       let currentBricks = state.bricks;
       let totalScoreGain = 0;
       let totalBricksDestroyedGain = 0;
+      let successfulHits = 0;
 
       for (const hit of hits) {
         const { nextBricks, scoreGain, bricksDestroyedGain } = processSingleHit(
@@ -158,22 +159,26 @@ export const createHitsSlice: GameStoreSlice<{
           currentBricks,
           hit
         );
+        const hitApplied = nextBricks !== currentBricks;
         currentBricks = nextBricks;
         totalScoreGain += scoreGain;
         totalBricksDestroyedGain += bricksDestroyedGain;
+        if (hitApplied) successfulHits++;
       }
 
       const score = state.score + totalScoreGain;
       const bricksDestroyed = state.bricksDestroyed + totalBricksDestroyedGain;
 
       let comboUpdate = {};
-      if (hits.length >= 2) {
-        const newComboCount = state.comboCount + 1;
+      if (successfulHits > 0) {
+        const now = Date.now();
+        const continuesCombo = state.comboCount > 0 && now - state.lastHitTime <= 3000;
+        const newComboCount = (continuesCombo ? state.comboCount : 0) + successfulHits;
         const newComboMultiplier = Math.min(1 + newComboCount * 0.05, 3);
         comboUpdate = {
           comboCount: newComboCount,
           comboMultiplier: newComboMultiplier,
-          lastHitTime: Date.now(),
+          lastHitTime: now,
         };
       }
 
