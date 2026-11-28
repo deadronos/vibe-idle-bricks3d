@@ -12,6 +12,55 @@ export default defineConfig({
   // so assets are referenced under /<repo>/ instead of the domain root.
   base: isGitHubPages ? `/${repoName}/` : '/',
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'three-core',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/,
+              priority: 20,
+              maxSize: 450 * 1024,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'three-renderer',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/,
+              priority: 20,
+              maxSize: 450 * 1024,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'r3f-vendor',
+              test: /node_modules[\\/]@react-three[\\/](fiber|drei)[\\/]/,
+              priority: 20,
+              maxSize: 450 * 1024,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'postprocessing-vendor',
+              test: /node_modules[\\/]@react-three[\\/]postprocessing[\\/]/,
+              priority: 20,
+              maxSize: 450 * 1024,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // The compat package embeds its WASM as base64 in this single module.
+              name: 'rapier',
+              test: /node_modules[\\/]@dimforge[\\/]rapier3d-compat[\\/]/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
   // Ensure WASM assets from dependencies are included by Vite when building/tests
   assetsInclude: ['**/*.wasm'],
   // Optional: enable Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy

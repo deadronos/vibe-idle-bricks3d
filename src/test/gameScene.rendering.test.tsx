@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ball } from '../store/types';
 import { useGameStore } from '../store/gameStore';
@@ -8,6 +8,7 @@ const renders = vi.hoisted(() => ({
   arena: vi.fn(),
   balls: vi.fn(),
   bricks: vi.fn(),
+  bloom: vi.fn(),
 }));
 
 vi.mock('@react-three/fiber', () => ({
@@ -16,7 +17,10 @@ vi.mock('@react-three/fiber', () => ({
 
 vi.mock('@react-three/postprocessing', () => ({
   EffectComposer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Bloom: () => null,
+  Bloom: () => {
+    renders.bloom();
+    return null;
+  },
 }));
 
 vi.mock('../components/GameScene/ArenaLayer', () => ({
@@ -60,6 +64,9 @@ describe('GameScene rendering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useGameStore.setState({ balls: [ball] });
+    useGameStore.setState((state) => ({
+      settings: { ...state.settings, enableBloom: false },
+    }));
   });
 
   it('does not re-render the scene or arena during steady-state ball movement', () => {
@@ -79,5 +86,23 @@ describe('GameScene rendering', () => {
     expect(renders.arena).toHaveBeenCalledTimes(1);
     expect(renders.balls).toHaveBeenCalledTimes(1);
     expect(renders.bricks).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the deferred bloom effects when enabled', async () => {
+    useGameStore.setState((state) => ({
+      settings: { ...state.settings, enableBloom: true },
+    }));
+
+    render(<GameScene />);
+
+    await waitFor(() => expect(renders.bloom).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      useGameStore.setState((state) => ({
+        settings: { ...state.settings, enableBloom: false },
+      }));
+    });
+
+    expect(renders.bloom).toHaveBeenCalledTimes(1);
   });
 });
