@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 type StorageLike = Partial<Storage> & {
   getItem?: (key: string) => string | null;
