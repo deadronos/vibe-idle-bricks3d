@@ -40,10 +40,12 @@ export function UI() {
 
       <ComboDisplay />
       <ScorePanel onOpenSettings={() => setShowSettings(true)} />
-      {!compactHudEnabled && <StatsPanel />}
-      <UpgradesPanel />
+      <div className="desktop-hud">
+        {!compactHudEnabled && <StatsPanel />}
+        <UpgradesPanel />
+        {!compactHudEnabled && <AchievementsPanel />}
+      </div>
       <MobileUpgrades />
-      {!compactHudEnabled && <AchievementsPanel />}
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
       <Controls />
     </div>
