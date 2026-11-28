@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react';
 import { ARENA_SIZE } from '../store/gameStore';
 import * as THREE from 'three';
 
@@ -10,8 +11,20 @@ import * as THREE from 'three';
 export function Arena() {
   const { width, height, depth } = ARENA_SIZE;
 
-  // Create edges for the wireframe box
-  const edgesGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth));
+  // Keep one geometry pair for the arena's lifetime and release both on unmount.
+  const boxGeometry = useMemo(
+    () => new THREE.BoxGeometry(width, height, depth),
+    [width, height, depth]
+  );
+  const edgesGeometry = useMemo(() => new THREE.EdgesGeometry(boxGeometry), [boxGeometry]);
+
+  useEffect(
+    () => () => {
+      edgesGeometry.dispose();
+      boxGeometry.dispose();
+    },
+    [edgesGeometry, boxGeometry]
+  );
 
   return (
     <group>
