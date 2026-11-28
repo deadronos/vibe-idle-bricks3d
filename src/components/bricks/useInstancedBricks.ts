@@ -1,99 +1,114 @@
 import { useCallback, useLayoutEffect, useRef, useEffect } from 'react';
 import { Color, Object3D, type InstancedMesh } from 'three';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { getBrickFromInstance } from '../../engine/picking';
-import type { Brick } from '../../store/types';
+import type { Brick, BrickType } from '../../store/types';
 import { getDamageColor } from './utils';
 import { getWorld as getRapierWorld } from '../../engine/rapier/rapierRuntime';
+
+export const BRICK_TYPES = ['normal', 'golden', 'armor', 'explosive'] as const;
 
 const tempObject = new Object3D();
 const tempColor = new Color();
 
+const createTypeIndices = (): Record<BrickType, Map<string, number>> => ({
+  normal: new Map(),
+  golden: new Map(),
+  armor: new Map(),
+  explosive: new Map(),
+});
+
 /**
  * Custom hook for managing instanced brick meshes.
- * Handles instanced positioning, color updates (damage/hover), and picking interactions.
- * Also synchronizes bricks with the physics world (Rapier).
+ * Handles instanced positioning, color updates (damage/hover), type-specific animation,
+ * and picking interactions. Also synchronizes bricks with the physics world (Rapier).
  *
  * @param {Brick[]} bricks - List of brick entities.
- * @returns {Object} { meshRef, handlePointerMove, handlePointerOut }
+ * @returns {Object} { meshRefs, handlePointerMove, handlePointerOut }
  */
 export const useInstancedBricks = (bricks: Brick[]) => {
-  const meshRef = useRef<InstancedMesh>(null);
-  const hoveredIndexRef = useRef<number | null>(null);
+  const meshRefs = useRef<Record<BrickType, InstancedMesh | null>>({
+    normal: null,
+    golden: null,
+    armor: null,
+    explosive: null,
+  });
+  const setMeshRef = useCallback((type: BrickType, mesh: InstancedMesh | null) => {
+    meshRefs.current[type] = mesh;
+  }, []);
   const hoveredBrickIdRef = useRef<string | null>(null);
 
   // Keep track of IDs we have synced to Rapier to avoid unnecessary recreation
   const syncedBrickIds = useRef<Set<string>>(new Set());
-  // Maintain a stable id -> index mapping to avoid depending on bricks array in callbacks
+  // Maintain stable id -> index mappings to avoid depending on bricks array in callbacks
   const idToIndexRef = useRef<Map<string, number>>(new Map());
+  const typeIndicesRef = useRef(createTypeIndices());
+  const bricksByTypeRef = useRef<Record<BrickType, Brick[]>>({
+    normal: [],
+    golden: [],
+    armor: [],
+    explosive: [],
+  });
 
   const applyInstanceColor = useCallback((index: number, brick: Brick, isHovered: boolean) => {
-    if (!meshRef.current) return;
+    const mesh = meshRefs.current[brick.type];
+    if (!mesh) return;
     tempColor.set(getDamageColor(brick, isHovered));
-    meshRef.current.setColorAt(index, tempColor);
-    if (meshRef.current.instanceColor) {
-      meshRef.current.instanceColor.needsUpdate = true;
+    mesh.setColorAt(index, tempColor);
+    if (mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
     }
   }, []);
 
   const clearHoveredInstance = useCallback(() => {
     const hoveredId = hoveredBrickIdRef.current;
-    if (!hoveredId) {
-      hoveredIndexRef.current = null;
-      return;
-    }
-
-    let targetIndex = -1;
-    if (hoveredIndexRef.current !== null) {
-      const maybeBrick = bricks[hoveredIndexRef.current];
-      if (maybeBrick?.id === hoveredId) {
-        targetIndex = hoveredIndexRef.current;
-      }
-    }
-
-    if (targetIndex === -1) {
-      // Use the stable idToIndex map for O(1) lookup instead of O(n) findIndex
-      targetIndex = idToIndexRef.current.get(hoveredId) ?? -1;
-    }
-
     hoveredBrickIdRef.current = null;
-    hoveredIndexRef.current = null;
+    if (!hoveredId) return;
 
-    if (targetIndex !== -1) {
-      const brick = bricks[targetIndex];
-      if (brick) {
-        applyInstanceColor(targetIndex, brick, false);
-      }
+    const brickIndex = idToIndexRef.current.get(hoveredId);
+    if (brickIndex === undefined) return;
+    const brick = bricks[brickIndex];
+    const typeIndex = typeIndicesRef.current[brick.type].get(hoveredId);
+    if (typeIndex !== undefined) {
+      applyInstanceColor(typeIndex, brick, false);
     }
   }, [applyInstanceColor, bricks]);
 
   useLayoutEffect(() => {
-    if (!meshRef.current) return;
-    const mesh = meshRef.current;
-
-    // Update the id -> index map for stable O(1) lookups
+    // Update the id -> index maps for stable O(1) lookups
     const idToIndex = idToIndexRef.current;
     idToIndex.clear();
     bricks.forEach((brick, index) => {
       idToIndex.set(brick.id, index);
     });
 
-    // Direct update of matrices and colors
-    mesh.count = bricks.length;
-    bricks.forEach((brick, index) => {
-      tempObject.position.set(brick.position[0], brick.position[1], brick.position[2]);
-      tempObject.rotation.set(0, 0, 0);
-      tempObject.updateMatrix();
-      mesh.setMatrixAt(index, tempObject.matrix);
+    BRICK_TYPES.forEach((type) => {
+      const mesh = meshRefs.current[type];
+      const typeBricks = bricks.filter((brick) => brick.type === type);
+      const typeIndices = typeIndicesRef.current[type];
+      bricksByTypeRef.current[type] = typeBricks;
+      typeIndices.clear();
+      if (!mesh) return;
 
-      tempColor.set(getDamageColor(brick, false));
-      mesh.setColorAt(index, tempColor);
+      mesh.userData.brickType = type;
+      mesh.count = typeBricks.length;
+      typeBricks.forEach((brick, index) => {
+        typeIndices.set(brick.id, index);
+        tempObject.position.set(brick.position[0], brick.position[1], brick.position[2]);
+        tempObject.rotation.set(0, 0, 0);
+        tempObject.scale.set(1, 1, 1);
+        tempObject.updateMatrix();
+        mesh.setMatrixAt(index, tempObject.matrix);
+
+        tempColor.set(getDamageColor(brick, false));
+        mesh.setColorAt(index, tempColor);
+      });
+
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
     });
-
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) {
-      mesh.instanceColor.needsUpdate = true;
-    }
   }, [bricks]);
 
   // Keep Rapier bodies aligned with the current brick list while avoiding
@@ -151,28 +166,52 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     const hoveredId = hoveredBrickIdRef.current;
     if (!hoveredId) return;
 
-    // Use stable idToIndex map for O(1) lookup instead of O(n) findIndex
-    const nextIndex = idToIndexRef.current.get(hoveredId) ?? -1;
-    if (nextIndex === -1) {
+    const nextIndex = idToIndexRef.current.get(hoveredId);
+    if (nextIndex === undefined) {
       hoveredBrickIdRef.current = null;
-      hoveredIndexRef.current = null;
       return;
     }
 
-    hoveredIndexRef.current = nextIndex;
-    applyInstanceColor(nextIndex, bricks[nextIndex], true);
+    const brick = bricks[nextIndex];
+    const typeIndex = typeIndicesRef.current[brick.type].get(hoveredId);
+    if (typeIndex !== undefined) {
+      applyInstanceColor(typeIndex, brick, true);
+    }
   }, [applyInstanceColor, bricks]);
+
+  useFrame(({ clock }) => {
+    const time = clock.getElapsedTime();
+    BRICK_TYPES.forEach((type) => {
+      if (type !== 'golden' && type !== 'explosive') return;
+      const mesh = meshRefs.current[type];
+      if (!mesh) return;
+      const pulse =
+        type === 'golden' ? 1 + Math.sin(time * 2) * 0.015 : 1 + Math.sin(time * 10) * 0.05;
+      bricksByTypeRef.current[type].forEach((brick, index) => {
+        tempObject.position.set(brick.position[0], brick.position[1], brick.position[2]);
+        tempObject.rotation.set(0, 0, 0);
+        tempObject.scale.setScalar(pulse);
+        tempObject.updateMatrix();
+        mesh.setMatrixAt(index, tempObject.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  });
 
   const handlePointerMove = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
-      const instanceId = event.instanceId;
-      if (instanceId === null || instanceId === undefined) {
+      if (event.instanceId === null || event.instanceId === undefined) {
         clearHoveredInstance();
         return;
       }
 
-      // getBrickFromInstance uses direct array indexing (instanceId is the index)
-      const brick = getBrickFromInstance(bricks, instanceId);
+      const brickType = BRICK_TYPES.find((type) => type === event.object.userData.brickType);
+      if (!brickType) {
+        clearHoveredInstance();
+        return;
+      }
+
+      const brick = getBrickFromInstance(bricksByTypeRef.current[brickType], event.instanceId);
       if (!brick) {
         clearHoveredInstance();
         return;
@@ -183,11 +222,10 @@ export const useInstancedBricks = (bricks: Brick[]) => {
       }
 
       clearHoveredInstance();
-      applyInstanceColor(instanceId, brick, true);
-      hoveredIndexRef.current = instanceId;
+      applyInstanceColor(event.instanceId, brick, true);
       hoveredBrickIdRef.current = brick.id;
     },
-    [applyInstanceColor, clearHoveredInstance, bricks]
+    [applyInstanceColor, clearHoveredInstance]
   );
 
   const handlePointerOut = useCallback(() => {
@@ -195,7 +233,8 @@ export const useInstancedBricks = (bricks: Brick[]) => {
   }, [clearHoveredInstance]);
 
   return {
-    meshRef,
+    meshRefs,
+    setMeshRef,
     handlePointerMove,
     handlePointerOut,
   };

@@ -26,6 +26,20 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — time-based brick hit combos
+
+- Symptom: `applyHits` only updated combo state when at least two bricks were hit in one frame, so a single-ball game could never start a combo.
+- Fix: count each valid hit, start a combo on the first hit, continue it when consecutive hits are at most 3000 ms apart, and restart it after the window expires. Re-key the combo count for a short pulse while keeping the display container mounted.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/progression/hits.test.ts` covers single hits across frames, the inclusive three-second boundary, expiry, batched hits, and missing bricks; `src/test/ComboDisplay.test.tsx` covers visibility and smooth updates.
+
+## 2026-11-28 — preserve special brick identity across damage states
+
+- Symptom: the shared instanced-brick material and hardcoded orange damage color made golden, armor, explosive, and normal bricks look identical below half health.
+- Fix: derive damage colors by darkening/desaturating each brick's own hue, group instances by type, and use type-specific materials plus subtle golden shimmer and explosive pulse animations.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/bricks.utils.test.ts` guards hue-preserving damage colors and `src/test/useInstancedBricks.test.tsx` covers grouped instance colors, type-local picking/hover, reordering, materials, low quality, and animation.
+
 ## 2026-11-28 — rebalance progression and guard high-speed collision
 
 - Symptom: additive damage quickly fell behind wave health while exponential upgrade costs outpaced linear score rewards; unrestricted Euler movement could skip bricks, and Wave 5 prestige awarded only a 10% permanent bonus.

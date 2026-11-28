@@ -15,7 +15,7 @@ describe('Rapier integration helpers (store)', () => {
     useGameStore.setState(buildInitialState());
   });
 
-  it('applyHits reduces brick health and does not increment combo for single hit', () => {
+  it('applyHits reduces brick health and starts a combo on a single hit', () => {
     const brick: Brick = {
       id: 'b1',
       position: [0, 0, 0],
@@ -26,7 +26,7 @@ describe('Rapier integration helpers (store)', () => {
       type: 'normal',
     };
 
-    useGameStore.setState({ bricks: [brick], comboCount: 0, comboMultiplier: 1 });
+    useGameStore.setState({ bricks: [brick], comboCount: 0, comboMultiplier: 1, lastHitTime: 0 });
 
     const apply = useGameStore.getState().applyHits;
     expect(apply).toBeTruthy();
@@ -34,10 +34,12 @@ describe('Rapier integration helpers (store)', () => {
 
     const b = useGameStore.getState().bricks.find((x) => x.id === 'b1');
     expect(b!.health).toBe(2);
-    expect(useGameStore.getState().comboCount).toBe(0);
+    expect(useGameStore.getState().comboCount).toBe(1);
+    expect(useGameStore.getState().comboMultiplier).toBeCloseTo(1.05);
+    expect(useGameStore.getState().lastHitTime).toBeGreaterThan(0);
   });
 
-  it('applyHits increments combo when multiple bricks are hit in same frame', () => {
+  it('applyHits counts each brick hit in the same frame', () => {
     const bricks: Brick[] = [
       {
         id: 'b1',
@@ -59,7 +61,7 @@ describe('Rapier integration helpers (store)', () => {
       },
     ];
 
-    useGameStore.setState({ bricks, comboCount: 0, comboMultiplier: 1 });
+    useGameStore.setState({ bricks, comboCount: 0, comboMultiplier: 1, lastHitTime: 0 });
 
     const apply = useGameStore.getState().applyHits;
     apply?.([
@@ -67,7 +69,7 @@ describe('Rapier integration helpers (store)', () => {
       { brickId: 'b2', damage: 2 },
     ]);
 
-    expect(useGameStore.getState().comboCount).toBe(1);
-    expect(useGameStore.getState().comboMultiplier).toBeCloseTo(1.05);
+    expect(useGameStore.getState().comboCount).toBe(2);
+    expect(useGameStore.getState().comboMultiplier).toBeCloseTo(1.1);
   });
 });
