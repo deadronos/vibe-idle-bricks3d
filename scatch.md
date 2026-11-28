@@ -54,16 +54,16 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 5 — Audio, Controls & Codebase Hygiene
+## Batch 5 — Audio, Controls & Codebase Hygiene (Done)
 
 > Goal: Wire up sound, add missing player controls/toasts, and remove dead code & tech debt.
 
-- [ ] **#115** — Add missing HUD/Settings controls (Reset Save, PerfOverlay toggle, Crit/Prestige stats) and visual toasts (`#111`)
-- [ ] **#120** — Implement Web Audio synthesized SFX wired to the `enableSound` setting (`#116`)
-- [ ] **#123** — Clean up dead code (`Brick.tsx`, root `patch_*.cjs`), broken `rectAreaLight` props, and dual Rapier brick sync (`#122`)
-- [ ] **#84** — _(Pre-existing)_ Make `SettingsPanel` SAB controls ESM-safe
-- [ ] **#85** — _(Pre-existing)_ Add explicit Rapier teardown when physics disabled
-- [ ] **#87** — _(Pre-existing)_ Remove placeholder skipped mobile drawer e2e spec
+- [x] **#115** — Add missing HUD/Settings controls (Reset Save, PerfOverlay toggle, Crit/Prestige stats) and visual toasts (`#111`, PR `#142`)
+- [x] **#120** — Implement Web Audio synthesized SFX wired to the `enableSound` setting (`#116`, PR `#141`)
+- [x] **#123** — Clean up dead code (`Brick.tsx`, root `patch_*.cjs`), broken `rectAreaLight` props, and dual Rapier brick sync (`#122`, PR `#140`)
+- [x] **#84** — _(Pre-existing)_ Make `SettingsPanel` SAB controls ESM-safe (PR `#142`)
+- [x] **#85** — _(Pre-existing)_ Add explicit Rapier teardown when physics disabled (PR `#140`)
+- [x] **#87** — _(Pre-existing)_ Remove placeholder skipped mobile drawer e2e spec (PR `#140`)
 
 ---
 
