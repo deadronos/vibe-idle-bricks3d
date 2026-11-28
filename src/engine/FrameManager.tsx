@@ -314,101 +314,74 @@ export function FrameManager() {
       useGameStore.setState({ balls: next });
     };
 
-    // Attempt to use the multithreaded physics runtime when available. We pipe a
-    // job to the worker each frame and apply the *previous* completed result if
-    // present. This avoids blocking the main thread while still keeping the
-    // simulation reasonably up-to-date. If the runtime is not usable, we fallback
-    // to the existing single-threaded stepBallFrame path.
+    // Use a dedicated worker when available, applying the previous completed result.
+    // Only prepare transfer buffers after the runtime is usable so fallback frames do not allocate them.
     try {
-      // Prepare typed arrays for transfer (zero-copy when possible)
-      const count = balls.length;
-      const positions = new Float32Array(count * 3);
-      const velocitiesArr = new Float32Array(count * 3);
-      const radiiArr = new Float32Array(count);
-      const damagesArr = new Float32Array(count);
-      const ids: string[] = Array.from({ length: count });
-
-      for (let i = 0; i < count; i++) {
-        const b = balls[i];
-        const off = i * 3;
-        positions[off] = b.position[0];
-        positions[off + 1] = b.position[1];
-        positions[off + 2] = b.position[2];
-
-        velocitiesArr[off] = b.velocity[0];
-        velocitiesArr[off + 1] = b.velocity[1];
-        velocitiesArr[off + 2] = b.velocity[2];
-
-        radiiArr[i] = b.radius;
-        damagesArr[i] = b.damage;
-        ids[i] = b.id;
-      }
-
-      // Start a non-blocking simulation job and apply any pending result.
-      try {
-        // Lazy-load the runtime so it doesn't run in environments where workers are unavailable.
-
-        const mt = mtRuntimeRef.current;
-        if (!mt) throw new Error('Runtime not ready');
-
-        // Preferred path: SharedArrayBuffer + Atomics (zero-copy) if available and explicitly enabled
-        const sabEnabledEnv = Boolean(
-          (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_ENABLE_SAB
-        );
-        const sabEnabledSetting = Boolean(state.settings?.enableSABPhysics);
-        const sabEnabled = sabEnabledEnv && sabEnabledSetting;
-
-        if (sabEnabled && mt.supportsSharedArrayBuffer && mt.ensureSABRuntime) {
-          // Ensure the SAB worker/runtime is initialized
-          mt.ensureSABRuntime(Math.max(64, count));
-
-          // Update brick cache in worker (best-effort)
-          try {
-            mt.updateSABBricks(bricks);
-          } catch {
-            /* ignore */
-          }
-
-          // Submit job non-blocking if worker is idle
-          mt.submitSABJob(balls, delta, ARENA_SIZE);
-
-          // Try to take a completed result from the SAB worker
-          const r = mt.takeSABResult();
-          if (r) {
-            applySimulationResult(r);
-            return; // done for this frame
-          }
-        }
-
-        // Fallback: transferable worker runtime (non-SAB)
+      const mt = mtRuntimeRef.current;
+      if (mt) {
         mt.ensureRuntime();
-        mt.tickSimulation({
-          count,
-          delta,
-          arena: ARENA_SIZE,
-          positions,
-          velocities: velocitiesArr,
-          radii: radiiArr,
-          ids,
-          damages: damagesArr,
-          bricks,
-        });
 
-        const res = mt.takePendingResult();
-        if (res) {
-          applySimulationResult(res);
-          return; // done for this frame
-        }
-      } catch (err) {
-        // If the multithread runtime isn't available or failed, fall back to main-thread
-        // single-thread path below.
-        if (!hasLoggedMultithreadError.current && (err as Error).message !== 'Runtime not ready') {
-          console.warn('[FrameManager] multithread runtime unavailable — falling back', err);
-          hasLoggedMultithreadError.current = true;
+        if (mt.isRuntimeUsable()) {
+          // Preferred path: SharedArrayBuffer + Atomics (zero-copy) if available and explicitly enabled
+          const sabEnabledEnv = Boolean(import.meta.env?.VITE_ENABLE_SAB);
+          const sabEnabledSetting = Boolean(state.settings?.enableSABPhysics);
+          const sabEnabled = sabEnabledEnv && sabEnabledSetting;
+
+          if (sabEnabled && mt.supportsSharedArrayBuffer && mt.ensureSABRuntime) {
+            mt.ensureSABRuntime(Math.max(64, balls.length));
+            mt.updateSABBricks?.(bricks);
+            mt.submitSABJob?.(balls, delta, ARENA_SIZE);
+
+            const r = mt.takeSABResult();
+            if (r) applySimulationResult(r);
+            return;
+          }
+
+          const count = balls.length;
+          const positions = new Float32Array(count * 3);
+          const velocitiesArr = new Float32Array(count * 3);
+          const radiiArr = new Float32Array(count);
+          const damagesArr = new Float32Array(count);
+          const ids: string[] = Array.from({ length: count });
+
+          for (let i = 0; i < count; i++) {
+            const b = balls[i];
+            const off = i * 3;
+            positions[off] = b.position[0];
+            positions[off + 1] = b.position[1];
+            positions[off + 2] = b.position[2];
+
+            velocitiesArr[off] = b.velocity[0];
+            velocitiesArr[off + 1] = b.velocity[1];
+            velocitiesArr[off + 2] = b.velocity[2];
+
+            radiiArr[i] = b.radius;
+            damagesArr[i] = b.damage;
+            ids[i] = b.id;
+          }
+
+          mt.tickSimulation({
+            count,
+            delta,
+            arena: ARENA_SIZE,
+            positions,
+            velocities: velocitiesArr,
+            radii: radiiArr,
+            ids,
+            damages: damagesArr,
+            bricks,
+          });
+
+          const res = mt.takePendingResult();
+          if (res) applySimulationResult(res);
+          return;
         }
       }
-    } catch {
-      // Fallthrough to main-thread path on any prepare error
+    } catch (err) {
+      if (!hasLoggedMultithreadError.current) {
+        console.warn('[FrameManager] multithread runtime unavailable — falling back', err);
+        hasLoggedMultithreadError.current = true;
+      }
     }
 
     // Fallback: single-threaded simulation (original behaviour)

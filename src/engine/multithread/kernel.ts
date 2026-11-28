@@ -32,6 +32,9 @@ export interface SimResult {
  * and returns the updated positions/velocities and any brick hit ids. This function
  * is intended to be run inside a Worker or as a main-thread fallback.
  *
+ * This module is imported by the dedicated module worker so the bundler includes
+ * `stepBallFrame` and its dependencies in the worker bundle.
+ *
  * NOTE: keep this function pure and free of DOM/Three.js/Rapier usage so it is safe
  * to run inside a Worker environment.
  */
