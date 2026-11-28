@@ -27,7 +27,7 @@ The project is an idle breakout game where balls automatically bounce and break 
   - Update `damageBrick`.
   - When an explosive brick reaches 0 health, iterate through `state.bricks`.
   - Apply damage to any brick within a radius (e.g., 2.0 units) of the destroyed brick's position.
-- **Visuals** (`src/components/Brick.tsx`):
+- **Visuals** (`src/components/bricks/useInstancedBricks.ts`):
   - Give it a distinct glowing red material or a particle effect on death.
 
 ## Feature 2: Critical Hit Upgrade (New Progression Path)

@@ -1,10 +1,9 @@
-import { useCallback, useLayoutEffect, useRef, useEffect } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { Color, Object3D, type InstancedMesh } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { getBrickFromInstance } from '../../engine/picking';
 import type { Brick, BrickType } from '../../store/types';
 import { getDamageColor } from './utils';
-import { getWorld as getRapierWorld } from '../../engine/rapier/rapierRuntime';
 
 export const BRICK_TYPES = ['normal', 'golden', 'armor', 'explosive'] as const;
 
@@ -21,7 +20,7 @@ const createTypeIndices = (): Record<BrickType, Map<string, number>> => ({
 /**
  * Custom hook for managing instanced brick meshes.
  * Handles instanced positioning, color updates (damage/hover), type-specific animation,
- * and picking interactions. Also synchronizes bricks with the physics world (Rapier).
+ * and picking interactions.
  *
  * @param {Brick[]} bricks - List of brick entities.
  * @returns {Object} { meshRefs, handlePointerMove, handlePointerOut }
@@ -38,8 +37,6 @@ export const useInstancedBricks = (bricks: Brick[]) => {
   }, []);
   const hoveredBrickIdRef = useRef<string | null>(null);
 
-  // Keep track of IDs we have synced to Rapier to avoid unnecessary recreation
-  const syncedBrickIds = useRef<Set<string>>(new Set());
   // Maintain stable id -> index mappings to avoid depending on bricks array in callbacks
   const idToIndexRef = useRef<Map<string, number>>(new Map());
   const typeIndicesRef = useRef(createTypeIndices());
@@ -110,57 +107,6 @@ export const useInstancedBricks = (bricks: Brick[]) => {
       }
     });
   }, [bricks]);
-
-  // Keep Rapier bodies aligned with the current brick list while avoiding
-  // quadratic membership checks during removal.
-  useLayoutEffect(() => {
-    const world = getRapierWorld();
-    if (!world) return;
-
-    const previousIdSet = syncedBrickIds.current;
-    const currentIdSet = new Set(bricks.map((b) => b.id));
-
-    // Remove bricks that disappeared from state.
-    for (const id of Array.from(previousIdSet)) {
-      if (!currentIdSet.has(id)) {
-        try {
-          world.removeBrick(id);
-          previousIdSet.delete(id);
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    // Add or refresh all current bricks. `addBrick` is idempotent and updates
-    // existing transforms in the physics body manager.
-    for (const b of bricks) {
-      try {
-        world.addBrick(b);
-        previousIdSet.add(b.id);
-      } catch {
-        // ignore
-      }
-    }
-  }, [bricks]);
-
-  // Cleanup effect: Remove all physics bodies when the component unmounts
-  useEffect(() => {
-    const ids = syncedBrickIds.current;
-    return () => {
-      const world = getRapierWorld();
-      if (!world) return;
-
-      for (const id of ids) {
-        try {
-          world.removeBrick(id);
-        } catch {
-          // ignore
-        }
-      }
-      ids.clear();
-    };
-  }, []);
 
   useLayoutEffect(() => {
     const hoveredId = hoveredBrickIdRef.current;
