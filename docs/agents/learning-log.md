@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — single-owner Rapier lifecycle and dead-code cleanup
+
+- Symptom: `FrameManager` and `useInstancedBricks` both registered Rapier bricks, disabling physics only destroyed the world on unmount, and initialization could finish after a runtime toggle-off. Dead component/patch files, an uninitialized area-light setup, a stale prestige selector, and a skipped mobile-drawer placeholder also remained.
+- Fix: make `FrameManager` the sole owner of Rapier ball/brick registration, destroy and reset its runtime refs on every enabled-to-disabled transition, and discard late initialization results. Remove the dead files and unsupported area lights, and target `.prestige-trigger.available` in reduced-motion styles.
+- Docs updated: `README.md`, `docs/SRC_FILES_OVERVIEW.md`, `docs/jules/ideas.md`, and `docs/agents/learning-log.md`.
+- Follow-up: `src/test/framemanager.rapier.test.tsx` covers toggles, clean re-registration, and late initialization; `src/test/useInstancedBricks.test.tsx` prevents rendering/physics ownership from drifting back together; background and CSS regressions guard the cleanup.
+
 ## 2026-11-28 — time-based brick hit combos
 
 - Symptom: `applyHits` only updated combo state when at least two bricks were hit in one frame, so a single-ball game could never start a combo.

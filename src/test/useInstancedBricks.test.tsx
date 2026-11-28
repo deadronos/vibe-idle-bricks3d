@@ -104,7 +104,7 @@ afterEach(() => {
 });
 
 describe('useInstancedBricks', () => {
-  it('registers and removes bricks when a Rapier world is present', () => {
+  it('leaves Rapier brick synchronization to FrameManager', () => {
     const add = vi.fn();
     const remove = vi.fn();
     setWorld({
@@ -113,16 +113,16 @@ describe('useInstancedBricks', () => {
     } as unknown as import('../engine/rapier/rapierWorld').RapierWorld);
     const bricks = [makeBrick('b1', 'normal'), makeBrick('b2', 'normal')];
 
-    const { unmount } = renderHook(() => useInstancedBricks(bricks));
-
-    expect(add).toHaveBeenCalledTimes(2);
-    expect(add).toHaveBeenCalledWith(bricks[0]);
-    expect(add).toHaveBeenCalledWith(bricks[1]);
-
+    const { rerender, unmount } = renderHook(
+      ({ currentBricks }) => useInstancedBricks(currentBricks),
+      { initialProps: { currentBricks: bricks } }
+    );
+    rerender({ currentBricks: [bricks[0]] });
+    rerender({ currentBricks: [makeBrick('b3', 'normal')] });
     unmount();
-    expect(remove).toHaveBeenCalledTimes(2);
-    expect(remove).toHaveBeenCalledWith('b1');
-    expect(remove).toHaveBeenCalledWith('b2');
+
+    expect(add).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('groups instances by type and applies each brick damage color within its group', () => {
