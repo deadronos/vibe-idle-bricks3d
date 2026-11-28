@@ -18,7 +18,7 @@ type BallsLayerProps = {
 export function BallsLayer({ balls, rapierActive, computedQuality }: BallsLayerProps) {
   if (rapierActive) {
     const maxInstances = computedQuality === 'high' ? 256 : computedQuality === 'medium' ? 128 : 64;
-    return <BallsInstanced maxInstances={maxInstances} />;
+    return <BallsInstanced maxInstances={maxInstances} balls={balls} />;
   }
 
   return (
