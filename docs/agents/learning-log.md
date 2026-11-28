@@ -26,6 +26,20 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — guard global shortcuts during UI interaction
+
+- Symptom: Space and U triggered game shortcuts while users were operating form controls or an open modal.
+- Fix: ignore both shortcuts when their target or focused element is inside an input, select, textarea, button, or contenteditable region, or when any `[role="dialog"]` is present.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/useKeyboardShortcuts.test.tsx` covers each control, nested button/contenteditable content, open dialogs, focused-element fallback, and normal shortcut behavior.
+
+## 2026-11-28 — desktop HUD panel layout regression coverage
+
+- Symptom: the desktop upgrades panel relied on a content-driven `min-width` and independent viewport centering, which allowed it to crowd the arena and nearly touch the stats panel.
+- Fix: constrain the upgrades width and group the desktop stats, upgrades, and achievements panels in one scrollable right-side flex stack with consistent gaps; give the instructions a translucent, higher-contrast pill.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/ui.desktopHud.test.tsx` checks the desktop panel grouping, width constraints, instruction styling, and compact HUD behavior without changing the mobile media-query rules.
+
 ## 2026-11-28 — reserve space for the mobile bottom HUD stack
 
 - Symptom: the fixed quick-upgrades row overlapped Pause and Achievements at mobile widths; inherited button margins and emoji sizing also made the toolbar taller than its 44px touch targets.
