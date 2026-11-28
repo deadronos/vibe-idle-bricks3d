@@ -27,6 +27,7 @@ vi.mock('../../store/achievements', async (importOriginal) => {
 
 vi.mock('../../store/createInitials', () => ({
   createInitialBall: vi.fn(() => ({ id: 'new-ball' })),
+  getBallTypeForIndex: () => 'normal',
 }));
 
 vi.mock('../../store/slices/balls', () => ({

@@ -4,12 +4,15 @@ import {
   DEFAULT_BALL_COUNT,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
+  DEFAULT_CLICK_DAMAGE,
   DEFAULT_WAVE,
+  OFFLINE_EFFICIENCY_PER_LEVEL,
   STORAGE_KEY,
 } from '../constants';
 import { checkAndUnlockAchievements } from '../achievements';
-import { createInitialBall, createInitialBricks } from '../createInitials';
+import { createInitialBall, createInitialBricks, getBallTypeForIndex } from '../createInitials';
 import { createMetaStorage, handleRehydrate, hasExistingStorage } from '../persistence';
+import { createDefaultPrestigePerks, getPerkLevel } from '../prestigePerks';
 import type {
   GameActions,
   GameDataState,
@@ -37,6 +40,10 @@ type PersistedState = Pick<
   | 'ballSpeed'
   | 'ballCount'
   | 'critChance'
+  | 'clickDamage'
+  | 'clickDamageLevel'
+  | 'unlockedBallTypes'
+  | 'prestigePerks'
   | 'unlockedAchievements'
   | 'settings'
   | 'vibeCrystals'
@@ -82,17 +89,23 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
     isRehydrated: false,
     prestigeLevel: 0,
     prestigeMultiplier: 1,
+    prestigePerks: createDefaultPrestigePerks(),
+    unlockedBallTypes: ['normal'],
     comboCount: 0,
     comboMultiplier: 1,
     lastHitTime: 0,
     bricks: storageExists ? [] : createInitialBricks(DEFAULT_WAVE),
-    balls: storageExists ? [] : [createInitialBall(DEFAULT_BALL_SPEED, DEFAULT_BALL_DAMAGE)],
+    balls: storageExists
+      ? []
+      : [createInitialBall(DEFAULT_BALL_SPEED, DEFAULT_BALL_DAMAGE, 'normal')],
     isPaused: false,
     ballDamage: DEFAULT_BALL_DAMAGE,
     ballDamageLevel: 1,
     ballSpeed: DEFAULT_BALL_SPEED,
     ballCount: DEFAULT_BALL_COUNT,
     critChance: 0,
+    clickDamage: DEFAULT_CLICK_DAMAGE,
+    clickDamageLevel: 1,
     ballSpawnQueue: 0,
     lastBallSpawnTime: 0,
     lastSaveTime: Date.now(),
@@ -136,6 +149,10 @@ export const createPersistOptions = (
     ballSpeed: state.ballSpeed,
     ballCount: state.ballCount,
     critChance: state.critChance,
+    clickDamage: state.clickDamage,
+    clickDamageLevel: state.clickDamageLevel,
+    unlockedBallTypes: state.unlockedBallTypes,
+    prestigePerks: state.prestigePerks,
     unlockedAchievements: state.unlockedAchievements,
     settings: state.settings,
     vibeCrystals: state.vibeCrystals,
@@ -158,7 +175,9 @@ export const createPersistOptions = (
         // base dps = balls * damage * speed
         // factor in crit: average damage multiplier = 1 + (critChance * 2) [assuming 3x damage on crit for simplicity]
         const critMult = 1 + (state.critChance || 0) * 2;
-        const dps = state.ballCount * state.ballDamage * state.ballSpeed * critMult * 0.4; // 0.4 efficiency factor
+        const offlinePerk = getPerkLevel(state.prestigePerks, 'offlineEfficiency');
+        const efficiency = 0.4 * (1 + offlinePerk * OFFLINE_EFFICIENCY_PER_LEVEL);
+        const dps = state.ballCount * state.ballDamage * state.ballSpeed * critMult * efficiency;
 
         // factor in prestige
         const offlineEarnings = Math.floor(dps * secondsOffline * state.prestigeMultiplier);
@@ -193,6 +212,7 @@ export const createPersistOptions = (
             checkAndUnlockAchievements,
             createInitialBall,
             createInitialBricks,
+            getBallTypeForIndex,
             useGameStore: store,
           });
         } catch (e) {

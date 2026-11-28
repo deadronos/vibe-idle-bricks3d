@@ -3,10 +3,13 @@ import {
   DEFAULT_BALL_COUNT,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
+  DEFAULT_CLICK_DAMAGE,
   DEFAULT_WAVE,
   MAX_BALL_SPEED,
 } from '../constants';
-import type { Ball, Brick, GameState } from '../types';
+import { getUnlockedBallTypes } from '../createInitials';
+import { normalizePrestigePerks, type PrestigePerkLevels } from '../prestigePerks';
+import type { Ball, BallType, Brick, GameState } from '../types';
 import { clampNumber } from './validators';
 
 /**
@@ -18,8 +21,9 @@ export type RehydrateDeps = {
     getState: () => GameState;
     setState: (nextState: Partial<GameState>) => void;
   };
-  createInitialBall: (speed: number, damage: number) => Ball;
+  createInitialBall: (speed: number, damage: number, type?: BallType) => Ball;
   createInitialBricks: (wave: number) => Brick[];
+  getBallTypeForIndex: (unlockedBallTypes: BallType[] | undefined, index: number) => BallType;
   checkAndUnlockAchievements: (
     state: GameState,
     overrides?: Partial<GameState>
@@ -39,7 +43,12 @@ export type RehydrateState = Pick<
   | 'unlockedAchievements'
   | 'settings'
 > &
-  Partial<Pick<GameState, 'ballDamageLevel'>>;
+  Partial<
+    Pick<
+      GameState,
+      'ballDamageLevel' | 'clickDamage' | 'clickDamageLevel' | 'unlockedBallTypes' | 'prestigePerks'
+    >
+  >;
 
 /**
  * Handles the logic for restoring game state from persisted storage.
@@ -49,7 +58,13 @@ export type RehydrateState = Pick<
  * @throws {Error} If rehydration fails or dependencies are missing.
  */
 export const handleRehydrate = (state: RehydrateState | undefined, deps: RehydrateDeps) => {
-  const { checkAndUnlockAchievements, createInitialBall, createInitialBricks, useGameStore } = deps;
+  const {
+    checkAndUnlockAchievements,
+    createInitialBall,
+    createInitialBricks,
+    getBallTypeForIndex,
+    useGameStore,
+  } = deps;
 
   if (!state) {
     useGameStore.setState({ isRehydrated: true });
@@ -71,6 +86,21 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
   const maxWaveReached = clampNumber(state.maxWaveReached, Math.max(DEFAULT_WAVE, wave), wave);
   const score = clampNumber(state.score, 0, 0);
   const bricksDestroyed = clampNumber(state.bricksDestroyed, 0, 0);
+  const clickDamageLevel =
+    typeof state.clickDamageLevel === 'number' && Number.isFinite(state.clickDamageLevel)
+      ? Math.max(1, Math.floor(state.clickDamageLevel))
+      : 1;
+  const clickDamage = clampNumber(state.clickDamage, DEFAULT_CLICK_DAMAGE, 1);
+  const validBallTypes: BallType[] = ['normal', 'piercing', 'splash', 'sniper'];
+  const unlockedBallTypes = getUnlockedBallTypes(
+    Math.max(wave, maxWaveReached),
+    Array.isArray(state.unlockedBallTypes)
+      ? state.unlockedBallTypes.filter((type): type is BallType =>
+          validBallTypes.includes(type as BallType)
+        )
+      : []
+  );
+  const prestigePerks: PrestigePerkLevels = normalizePrestigePerks(state.prestigePerks);
   const unlockedAchievements = Array.isArray(state.unlockedAchievements)
     ? state.unlockedAchievements.filter((id): id is string => typeof id === 'string')
     : [];
@@ -122,7 +152,11 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
     });
 
     // Clear ALL existing balls and create fresh ones with correct stats
-    const initialBall = createInitialBall(ballSpeed, ballDamage);
+    const initialBall = createInitialBall(
+      ballSpeed,
+      ballDamage,
+      getBallTypeForIndex(unlockedBallTypes, 0)
+    );
     const ballsToQueue = Math.max(0, ballCount - 1); // -1 because we have the initial ball
 
     useGameStore.setState({
@@ -134,6 +168,10 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
       ballDamageLevel,
       ballSpeed,
       ballCount,
+      clickDamage,
+      clickDamageLevel,
+      unlockedBallTypes,
+      prestigePerks,
       unlockedAchievements: nextAchievements,
       bricks: createInitialBricks(wave),
       // Replace entire balls array - don't keep any default balls
@@ -192,8 +230,12 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
             );
             try {
               // Create all balls immediately to ensure runtime shows them.
-              const allBalls = Array.from({ length: current.ballCount }, () =>
-                createInitialBall(current.ballSpeed, current.ballDamage)
+              const allBalls = Array.from({ length: current.ballCount }, (_, index) =>
+                createInitialBall(
+                  current.ballSpeed,
+                  current.ballDamage,
+                  getBallTypeForIndex(current.unlockedBallTypes, index)
+                )
               );
               // Overwrite balls and clear queue so rendering shows entities immediately
               useGameStore.setState({

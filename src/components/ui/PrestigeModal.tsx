@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../../store/gameStore';
 import { PRESTIGE_CRYSTAL_BONUS, PRESTIGE_MIN_WAVE } from '../../store/constants';
+import { PRESTIGE_PERKS, getPerkLevel } from '../../store/prestigePerks';
 import './PrestigeModal.css';
 
 /**
@@ -27,6 +28,9 @@ export function PrestigeModal({ onClose }: PrestigeModalProps) {
   const maxWaveReached = useGameStore((state) => state.maxWaveReached);
   const getPrestigeReward = useGameStore((state) => state.getPrestigeReward);
   const performPrestige = useGameStore((state) => state.performPrestige);
+  const prestigePerks = useGameStore((state) => state.prestigePerks);
+  const purchasePrestigePerk = useGameStore((state) => state.purchasePrestigePerk);
+  const getPrestigePerkCost = useGameStore((state) => state.getPrestigePerkCost);
 
   const reward = getPrestigeReward();
   const canPrestige = reward > 0;
@@ -169,6 +173,42 @@ export function PrestigeModal({ onClose }: PrestigeModalProps) {
             <span className="stat-label">Current Multiplier:</span>
             <span className="stat-value multiplier-glow">+{multiplierBonus}%</span>
           </div>
+        </div>
+
+        <div className="prestige-divider"></div>
+
+        <div className="prestige-skills">
+          <h3>Prestige Skill Tree</h3>
+          {PRESTIGE_PERKS.map((perk) => {
+            const level = getPerkLevel(prestigePerks, perk.id);
+            const maxed = level >= perk.maxLevel;
+            const cost = getPrestigePerkCost(perk.id);
+            return (
+              <div key={perk.id} className="prestige-perk">
+                <div className="prestige-perk-info">
+                  <span className="prestige-perk-name">
+                    {perk.name}{' '}
+                    <span className="prestige-perk-level">
+                      Lv.{level}/{perk.maxLevel}
+                    </span>
+                  </span>
+                  <span className="prestige-perk-desc">{perk.description}</span>
+                </div>
+                {maxed ? (
+                  <span className="prestige-perk-max">✓ MAX</span>
+                ) : (
+                  <button
+                    className="prestige-perk-buy"
+                    data-testid={`buy-perk-${perk.id}`}
+                    onClick={() => purchasePrestigePerk(perk.id)}
+                    disabled={vibeCrystals < cost}
+                  >
+                    💎 {cost}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <div className="prestige-divider"></div>

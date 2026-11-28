@@ -7,6 +7,13 @@ import {
   PRESTIGE_MIN_WAVE,
 } from '../../constants';
 import { createInitialBall, createInitialBricks } from '../../createInitials';
+import {
+  PRESTIGE_PERKS,
+  createDefaultPrestigePerks,
+  getPerkLevel,
+  getPrestigePerkCost,
+  getStartingBallCount,
+} from '../../prestigePerks';
 import { buildInitialState } from '../persistence';
 
 /**
@@ -32,6 +39,8 @@ export const calculatePrestigeReward = (maxWaveReached: number): number => {
 export const createPrestigeSlice: GameStoreSlice<{
   getPrestigeReward: () => number;
   performPrestige: () => void;
+  purchasePrestigePerk: (perkId: import('../../prestigePerks').PrestigePerkId) => void;
+  getPrestigePerkCost: (perkId: import('../../prestigePerks').PrestigePerkId) => number;
 }> = (set, get) => ({
   getPrestigeReward: () => {
     const { maxWaveReached } = get();
@@ -46,6 +55,8 @@ export const createPrestigeSlice: GameStoreSlice<{
       const vibeCrystals = state.vibeCrystals + reward;
       const prestigeLevel = state.prestigeLevel + 1;
       const prestigeMultiplier = 1 + vibeCrystals * PRESTIGE_CRYSTAL_BONUS;
+      const prestigePerks = state.prestigePerks ?? createDefaultPrestigePerks();
+      const startingBalls = getStartingBallCount(prestigePerks);
 
       return {
         ...buildInitialState(),
@@ -54,9 +65,36 @@ export const createPrestigeSlice: GameStoreSlice<{
         vibeCrystals,
         prestigeLevel,
         prestigeMultiplier,
-        balls: [createInitialBall(DEFAULT_BALL_SPEED, DEFAULT_BALL_DAMAGE)],
+        prestigePerks,
+        ballCount: startingBalls,
+        balls: Array.from({ length: startingBalls }, () =>
+          createInitialBall(DEFAULT_BALL_SPEED, DEFAULT_BALL_DAMAGE, 'normal')
+        ),
         bricks: createInitialBricks(DEFAULT_WAVE),
         latestAnnouncement: `Prestiged: +${reward} Vibe Crystal${reward !== 1 ? 's' : ''} (+${Math.round((prestigeMultiplier - 1) * 100)}% score)`,
+      };
+    }),
+
+  getPrestigePerkCost: (perkId) => getPrestigePerkCost(getPerkLevel(get().prestigePerks, perkId)),
+
+  purchasePrestigePerk: (perkId) =>
+    set((state) => {
+      const definition = PRESTIGE_PERKS.find((perk) => perk.id === perkId);
+      if (!definition) return state;
+
+      const perks = state.prestigePerks ?? createDefaultPrestigePerks();
+      const level = getPerkLevel(perks, perkId);
+      if (level >= definition.maxLevel) return state;
+
+      const cost = getPrestigePerkCost(level);
+      if (state.vibeCrystals < cost) return state;
+
+      const vibeCrystals = state.vibeCrystals - cost;
+      return {
+        vibeCrystals,
+        prestigeMultiplier: 1 + vibeCrystals * PRESTIGE_CRYSTAL_BONUS,
+        prestigePerks: { ...perks, [perkId]: level + 1 },
+        latestAnnouncement: `Perk unlocked: ${definition.name} Lv.${level + 1}`,
       };
     }),
 });

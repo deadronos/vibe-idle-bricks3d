@@ -15,6 +15,7 @@ vi.mock('../../store/achievements', () => ({
 
 vi.mock('../../store/createInitials', () => ({
   createInitialBricks: () => [{ id: 'new-brick' }],
+  getUnlockedBallTypes: () => ['normal'],
 }));
 
 const createBrick = (id: string) => ({

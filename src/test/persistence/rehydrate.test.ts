@@ -10,6 +10,7 @@ describe('handleRehydrate', () => {
   const mockGetState = vi.fn();
   const mockCreateInitialBall = vi.fn();
   const mockCreateInitialBricks = vi.fn();
+  const mockGetBallTypeForIndex = vi.fn((): 'normal' => 'normal');
   const mockCheckAndUnlockAchievements = vi.fn();
 
   const mockDeps: RehydrateDeps = {
@@ -19,6 +20,7 @@ describe('handleRehydrate', () => {
     },
     createInitialBall: mockCreateInitialBall,
     createInitialBricks: mockCreateInitialBricks,
+    getBallTypeForIndex: mockGetBallTypeForIndex,
     checkAndUnlockAchievements: mockCheckAndUnlockAchievements,
   };
 
@@ -140,6 +142,29 @@ describe('handleRehydrate', () => {
   it('infers damage levels for legacy additive saves', () => {
     handleRehydrate({ ballDamage: 4 } as RehydrateState, mockDeps);
     expect(mockSetState).toHaveBeenCalledWith(expect.objectContaining({ ballDamageLevel: 4 }));
+  });
+
+  it('preserves unlocked ball types and prestige perks across a reload', () => {
+    handleRehydrate(
+      {
+        wave: 9,
+        unlockedBallTypes: ['normal', 'splash'],
+        prestigePerks: { startingBalls: 99, offlineEfficiency: 2 },
+      } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unlockedBallTypes: expect.arrayContaining(['normal', 'piercing', 'splash', 'sniper']),
+        prestigePerks: {
+          startingBalls: 5,
+          offlineEfficiency: 2,
+          critMultiplier: 0,
+          autoUpgrade: 0,
+        },
+      })
+    );
   });
 
   it('should trigger safety net if balls are missing after rehydration (non-test env)', () => {

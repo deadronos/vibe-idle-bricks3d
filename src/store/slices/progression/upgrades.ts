@@ -6,12 +6,14 @@ import {
   getBallSpeedLevel,
 } from '../../achievements';
 import {
+  CLICK_DAMAGE_UPGRADE_MULTIPLIER,
   DAMAGE_UPGRADE_MULTIPLIER,
+  DEFAULT_CLICK_DAMAGE,
   MAX_BALL_COUNT,
   MAX_BALL_SPEED,
   MAX_CRIT_CHANCE,
 } from '../../constants';
-import { createInitialBall } from '../../createInitials';
+import { createInitialBall, getBallTypeForIndex } from '../../createInitials';
 import { updateBallDamages, updateBallSpeeds } from '../balls';
 import type { GameState } from '../../types';
 
@@ -75,6 +77,9 @@ export const calculateCritChanceCost = (critChance: number): number => {
   return getLevelCost(150, 1.25, level);
 };
 
+export const calculateClickDamageCost = (clickDamageLevel = 1): number =>
+  getLevelCost(30, 1.4, Math.max(0, clickDamageLevel - 1));
+
 const getPurchaseCount = (
   state: GameState,
   base: number,
@@ -96,10 +101,12 @@ export const createUpgradesSlice: GameStoreSlice<
     | 'getBallSpeedCost'
     | 'getBallCountCost'
     | 'getCritChanceCost'
+    | 'getClickDamageCost'
     | 'upgradeBallDamage'
     | 'upgradeBallSpeed'
     | 'upgradeBallCount'
     | 'upgradeCritChance'
+    | 'upgradeClickDamage'
   >
 > = (set, get) => ({
   getBallDamageCost: () => {
@@ -135,6 +142,13 @@ export const createUpgradesSlice: GameStoreSlice<
     const maxLevelsAllowed = Math.round((MAX_CRIT_CHANCE - (state.critChance || 0)) * 100);
     const count = getPurchaseCount(state, 150, 1.25, level, maxLevelsAllowed);
     return getTotalCost(150, 1.25, level, Math.max(1, count));
+  },
+
+  getClickDamageCost: () => {
+    const state = get();
+    const level = (state.clickDamageLevel ?? 1) - 1;
+    const count = getPurchaseCount(state, 30, 1.4, level);
+    return getTotalCost(30, 1.4, level, Math.max(1, count));
   },
 
   upgradeBallDamage: () =>
@@ -205,7 +219,13 @@ export const createUpgradesSlice: GameStoreSlice<
         const score = state.score - cost;
         const newBalls = [];
         for (let i = 0; i < count; i++) {
-          newBalls.push(createInitialBall(state.ballSpeed, state.ballDamage));
+          newBalls.push(
+            createInitialBall(
+              state.ballSpeed,
+              state.ballDamage,
+              getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i)
+            )
+          );
         }
         const unlockedAchievements = checkAndUnlockAchievements(state, { score, ballCount });
         effectBus.emit({ type: 'upgrade_purchase' });
@@ -236,6 +256,30 @@ export const createUpgradesSlice: GameStoreSlice<
           score,
           critChance,
           unlockedAchievements,
+        };
+      }
+      return state;
+    }),
+
+  upgradeClickDamage: () =>
+    set((state) => {
+      const level = (state.clickDamageLevel ?? 1) - 1;
+      const count = getPurchaseCount(state, 30, 1.4, level);
+      if (count <= 0) return state;
+      const cost = getTotalCost(30, 1.4, level, count);
+      if (state.score >= cost) {
+        let clickDamage = state.clickDamage ?? DEFAULT_CLICK_DAMAGE;
+        for (let i = 0; i < count; i++) {
+          clickDamage = Math.max(
+            clickDamage + 1,
+            Math.round(clickDamage * CLICK_DAMAGE_UPGRADE_MULTIPLIER)
+          );
+        }
+        effectBus.emit({ type: 'upgrade_purchase' });
+        return {
+          score: state.score - cost,
+          clickDamage,
+          clickDamageLevel: level + 1 + count,
         };
       }
       return state;
