@@ -102,6 +102,15 @@ describe('GeometricBackground', () => {
     vi.restoreAllMocks();
   });
 
+  it('uses supported point lights without uninitialized area lights', () => {
+    const lighting = invokeComponent(findComponent(GeometricBackground(), 'NeonLighting'));
+    const lights = childElements(lighting);
+
+    expect(lights).toHaveLength(5);
+    expect(lights.every((light) => light.type === 'pointLight')).toBe(true);
+    expect(lights.every((light) => !('lookAt' in light.props))).toBe(true);
+  });
+
   it('batches all solid blocks into one instanced mesh and neon edges into one line geometry', () => {
     const { blocks, buildings } = renderBackground();
     const [meshElement, edgeElement] = childElements(buildings);

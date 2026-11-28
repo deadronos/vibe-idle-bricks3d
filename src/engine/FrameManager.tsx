@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Ball } from '../store/types';
 import { useGameStore, ARENA_SIZE } from '../store/gameStore';
@@ -22,6 +22,7 @@ import {
  */
 export function FrameManager() {
   const isPaused = useGameStore((state) => state.isPaused);
+  const useRapierPhysics = useGameStore((state) => state.useRapierPhysics);
   const tryProcessBallSpawnQueue = useGameStore((state) => state.tryProcessBallSpawnQueue);
   const resetCombo = useGameStore((state) => state.resetCombo);
 
@@ -32,8 +33,27 @@ export function FrameManager() {
 
   // Refs for Rapier runtime when enabled
   const rapierWorldRef = useRef<RapierWorld | null>(null);
+  const rapierInitRef = useRef<Promise<RapierWorld> | null>(null);
+  const rapierGenerationRef = useRef(0);
   const regBallIds = useRef<Set<string>>(new Set());
   const regBrickIds = useRef<Set<string>>(new Set());
+
+  const teardownRapier = useCallback(() => {
+    rapierGenerationRef.current += 1;
+    try {
+      RapierPhysicsSystem.destroy();
+    } catch (e) {
+      void e;
+    }
+    rapierWorldRef.current = null;
+    regBallIds.current.clear();
+    regBrickIds.current.clear();
+    lastBallSyncRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    if (!useRapierPhysics) teardownRapier();
+  }, [teardownRapier, useRapierPhysics]);
 
   useEffect(() => {
     // Lazy-load the multithread runtime once on mount
@@ -57,14 +77,9 @@ export function FrameManager() {
         void e;
       }
       mtRuntimeRef.current = null;
-      try {
-        RapierPhysicsSystem.destroy();
-      } catch (e) {
-        void e;
-      }
-      rapierWorldRef.current = null;
+      teardownRapier();
     };
-  }, []);
+  }, [teardownRapier]);
 
   useFrame((_, delta) => {
     // Process ball spawn queue (for gradual spawning on reload)
@@ -84,14 +99,26 @@ export function FrameManager() {
 
     if (useRapierPhysics) {
       // Initialize Rapier lazily if toggle was enabled but not initialized yet
-      if (!rapierWorldRef.current && state.useRapierPhysics) {
-        RapierPhysicsSystem.init()
+      if (!rapierWorldRef.current && !rapierInitRef.current) {
+        const generation = rapierGenerationRef.current;
+        const initialization = RapierPhysicsSystem.init();
+        rapierInitRef.current = initialization;
+        initialization
           .then((w) => {
+            if (
+              generation !== rapierGenerationRef.current ||
+              !useGameStore.getState().useRapierPhysics
+            ) {
+              if (RapierPhysicsSystem.getWorld() === w) RapierPhysicsSystem.destroy();
+              return;
+            }
+
             try {
               rapierWorldRef.current = w;
 
-              // Register existing bricks and balls
-              for (const b of bricks) {
+              // FrameManager owns all Rapier brick and ball registration.
+              const current = useGameStore.getState();
+              for (const b of current.bricks) {
                 try {
                   w.addBrick(b);
                   regBrickIds.current.add(b.id);
@@ -100,7 +127,7 @@ export function FrameManager() {
                 }
               }
 
-              for (const b of balls) {
+              for (const b of current.balls) {
                 try {
                   w.addBall(b);
                   regBallIds.current.add(b.id);
@@ -109,23 +136,28 @@ export function FrameManager() {
                 }
               }
             } catch (err) {
-              try {
-                useGameStore.setState({
-                  useRapierPhysics: false,
-                  rapierActive: false,
-                  rapierInitError: (err as Error).message,
-                });
-              } catch {
-                /* ignore */
+              if (generation === rapierGenerationRef.current) {
+                try {
+                  useGameStore.setState({
+                    useRapierPhysics: false,
+                    rapierActive: false,
+                    rapierInitError: (err as Error).message,
+                  });
+                } catch {
+                  /* ignore */
+                }
               }
             }
           })
           .catch(() => {
             // RapierPhysicsSystem.init handles store state on error
+          })
+          .finally(() => {
+            if (rapierInitRef.current === initialization) rapierInitRef.current = null;
           });
       }
 
-      const w = RapierPhysicsSystem.getWorld();
+      const w = rapierWorldRef.current;
       if (w) {
         // Sync newly-added balls
         const ballIds = new Set(balls.map((b) => b.id));

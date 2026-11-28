@@ -19,7 +19,6 @@ This document provides a concise, one-sentence description for every file and fo
 - `src/components/`: Collection of React and React Three Fiber components that render the game world and UI.
 - `src/components/Arena.tsx`: 3D arena component that defines the playable bounds and visual boundaries.
 - `src/components/Ball.tsx`: Ball entity component responsible for rendering, movement, and physics integration.
-- `src/components/Brick.tsx`: Single brick component representing a destructible block with hit/health visuals.
 - `src/components/GameScene.tsx`: Main R3F scene container that composes cameras, lights, and 3D objects for gameplay.
 - `src/components/PerfOverlay.tsx`: On-screen performance overlay showing metrics such as FPS and rendering stats.
 
@@ -46,7 +45,7 @@ This document provides a concise, one-sentence description for every file and fo
 
 - `src/engine/`: Core engine utilities that drive physics, frame scheduling, and input/picking.
 - `src/engine/collision.ts`: Collision detection and resolution utilities used by the physics and game logic.
-- `src/engine/FrameManager.tsx`: Frame manager component that coordinates the game loop and per-frame updates.
+- `src/engine/FrameManager.tsx`: Frame manager component that coordinates the game loop, owns Rapier entity registration, and tears down physics when disabled.
 - `src/engine/picking.ts`: Raycasting and input-picking helpers to detect object intersections and handle selection.
 
 ## store

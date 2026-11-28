@@ -43,6 +43,15 @@ describe('mobile HUD layout', () => {
     expect(achievements.position).toBe('static');
   });
 
+  it('uses the available prestige class in reduced-motion mode', () => {
+    const reducedMotion = uiCss.match(
+      /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/
+    )?.[1];
+
+    expect(reducedMotion).toContain('.prestige-trigger.available');
+    expect(reducedMotion).not.toContain('.prestige-trigger.active');
+  });
+
   it('centers the drawer handle above its header', () => {
     const header = findStyleRule('.mobile-upgrades-header');
     const handle = findStyleRule('.mobile-upgrades-handle');
