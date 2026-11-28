@@ -44,13 +44,13 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 4 — Gameplay Feel, Combo & Economy Balance
+## Batch 4 — Gameplay Feel, Combo & Economy Balance (Done)
 
 > Goal: Fix the broken combo trigger, smooth out progression curves, and make special bricks readable.
 
-- [ ] **#117** — Fix Combo system trigger so consecutive hits within 3s build combo (`#116`)
-- [ ] **#118** — Rebalance upgrade cost curves vs. wave income and cap/sub-step ball speed (`#116`)
-- [ ] **#119** — Differentiate special brick types (`golden`, `armor`, `explosive`) visually across damage states (`#116`)
+- [x] **#117** — Fix Combo system trigger so consecutive hits within 3s build combo (`#116`, PR `#137`)
+- [x] **#118** — Rebalance upgrade cost curves vs. wave income and cap/sub-step ball speed (`#116`, PR `#139`)
+- [x] **#119** — Differentiate special brick types (`golden`, `armor`, `explosive`) visually across damage states (`#116`, PR `#138`)
 
 ---
 
