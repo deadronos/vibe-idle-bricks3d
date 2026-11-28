@@ -27,6 +27,15 @@ describe('PrestigeModal', () => {
     expect(screen.getByText(/Vibe Crystals:/)).toBeDefined();
   });
 
+  it('shows the Wave 5 requirement and disables prestige below it', () => {
+    useGameStore.setState({ maxWaveReached: 4 });
+    render(<PrestigeModal onClose={() => {}} />);
+
+    expect(screen.getByText('Prestige is available starting at Wave 5')).toBeDefined();
+    expect(screen.getByText('Current Wave: 4 / 5')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Prestige Now/i })).toBeNull();
+  });
+
   it('closes when clicking overlay or cancel, and performs prestige on confirm', () => {
     const onClose = vi.fn();
     const perform = vi.fn();

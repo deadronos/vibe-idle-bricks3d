@@ -39,3 +39,10 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Fix: use a unit-radius sphere with the existing instance scale, and populate `instanceColor` from the store's ball entities by ball ID.
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: keep `src/test/BallsInstanced.test.tsx` covering the geometry/matrix scale combination and ID-based color assignment when changing instanced ball rendering.
+
+## 2026-11-28 — prestige reset and Wave 5 gate
+
+- Symptom: `performPrestige` rebuilt default state without restoring unlocked achievements or settings, and the reward formula allowed prestige before the UI's stated Wave 5 requirement.
+- Fix: preserve `unlockedAchievements` and `settings` during prestige, and gate rewards with the shared `PRESTIGE_MIN_WAVE` constant used by both prestige UI components.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: prestige tests cover the Wave 5 reward boundary and persistence of achievements/settings; keep eligibility checks aligned with the shared constant.

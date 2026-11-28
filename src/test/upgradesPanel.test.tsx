@@ -23,4 +23,15 @@ describe('UpgradesPanel', () => {
     expect(screen.getByRole('button', { name: /Add Ball — costs/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Upgrade Crit Chance — costs/i })).toBeDefined();
   });
+
+  it('marks prestige as available only from Wave 5', () => {
+    useGameStore.setState({ maxWaveReached: 4 });
+    const { unmount } = render(<UpgradesPanel />);
+    expect(screen.getByRole('button', { name: /Prestige/i }).className).not.toContain('available');
+
+    unmount();
+    useGameStore.setState({ maxWaveReached: 5 });
+    render(<UpgradesPanel />);
+    expect(screen.getByRole('button', { name: /Prestige/i }).className).toContain('available');
+  });
 });

@@ -33,6 +33,8 @@ export const WAVE_SCALE_FACTOR = 0.2;
 export const MAX_BALL_COUNT = 20;
 /** Maximum critical hit chance allowed through upgrades. */
 export const MAX_CRIT_CHANCE = 0.5;
+/** Minimum wave required to prestige. */
+export const PRESTIGE_MIN_WAVE = 5;
 
 /**
  * Key used for local storage persistence.

@@ -1,5 +1,10 @@
 import type { GameStoreSlice } from '../types';
-import { DEFAULT_BALL_DAMAGE, DEFAULT_BALL_SPEED, DEFAULT_WAVE } from '../../constants';
+import {
+  DEFAULT_BALL_DAMAGE,
+  DEFAULT_BALL_SPEED,
+  DEFAULT_WAVE,
+  PRESTIGE_MIN_WAVE,
+} from '../../constants';
 import { createInitialBall, createInitialBricks } from '../../createInitials';
 import { buildInitialState } from '../persistence';
 
@@ -10,6 +15,7 @@ import { buildInitialState } from '../persistence';
  * @returns {number} The amount of vibe crystals to reward.
  */
 export const calculatePrestigeReward = (maxWaveReached: number): number => {
+  if (maxWaveReached < PRESTIGE_MIN_WAVE) return 0;
   return Math.max(0, Math.floor(Math.sqrt(maxWaveReached - 1)));
 };
 
@@ -42,6 +48,8 @@ export const createPrestigeSlice: GameStoreSlice<{
 
       return {
         ...buildInitialState(),
+        unlockedAchievements: state.unlockedAchievements,
+        settings: state.settings,
         vibeCrystals,
         prestigeLevel,
         prestigeMultiplier,
