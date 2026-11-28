@@ -135,11 +135,20 @@
   min-width: 150px;
 }
 
+.desktop-hud .stats-panel {
+  flex: 0 0 auto;
+}
+
 /* Upgrades Panel */
 .upgrades-panel {
   width: 240px;
   max-width: 260px;
   min-height: 0;
+}
+
+.desktop-hud .upgrades-panel {
+  width: 100%;
+  flex: 1 1 auto;
 }
 
 /* Mobile quick upgrades row and drawer */

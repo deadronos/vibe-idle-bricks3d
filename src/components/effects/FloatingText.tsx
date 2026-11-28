@@ -6,7 +6,7 @@ import { effectBus, type EffectEvent, type SpatialEffectEvent } from '../../syst
 
 interface FloatingTextMesh extends THREE.Mesh {
   text: string;
-  color: THREE.Color;
+  color: string | number | THREE.Color;
   fontSize: number;
   fillOpacity: number;
   outlineOpacity: number;
@@ -54,7 +54,12 @@ function spawnFloatingText(
   mesh.text = Math.round(amount).toString();
   mesh.position.set(...event.position);
   mesh.position.y += 1;
-  mesh.color.set(event.critical ? CRIT_COLOR : NORMAL_COLORS[item.id % NORMAL_COLORS.length]);
+  const nextColor = event.critical ? CRIT_COLOR : NORMAL_COLORS[item.id % NORMAL_COLORS.length];
+  if (typeof mesh.color === 'object' && mesh.color !== null && 'set' in mesh.color) {
+    mesh.color.set(nextColor);
+  } else {
+    mesh.color = nextColor;
+  }
   mesh.scale.setScalar(event.critical ? CRIT_SCALE : 1);
   mesh.fillOpacity = 1;
   mesh.outlineOpacity = 1;
