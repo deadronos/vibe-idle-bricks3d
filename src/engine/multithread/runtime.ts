@@ -1,6 +1,4 @@
-import { initRuntime, move, shutdown, spawn } from 'multithreading';
 import type { SimInput, SimResult } from './kernel';
-import { simulateStep } from './kernel';
 import type { ArenaSize } from '../collision';
 import type { Ball, Brick } from '../../store/types';
 
@@ -8,40 +6,12 @@ let runtimeReady = false;
 let jobInFlight = false;
 let pendingResult: SimResult | null = null;
 let runtimeDisabled = false;
+let worker: Worker | null = null;
 
 const SAB_AVAILABLE =
   typeof SharedArrayBuffer !== 'undefined' &&
-  !!(globalThis as unknown as { crossOriginIsolated?: boolean }).crossOriginIsolated;
-
-/** Number of workers to use when initializing the runtime. */
-function defaultWorkerCount(): number {
-  try {
-    const hc =
-      typeof navigator !== 'undefined'
-        ? (navigator as Navigator & { hardwareConcurrency?: number }).hardwareConcurrency
-        : undefined;
-    if (!hc || hc <= 1) return 1;
-    // Reserve one core for the main thread
-    return Math.max(1, hc - 1);
-  } catch {
-    return 1;
-  }
-}
-
-/** Initialize the worker runtime (idempotent). */
-export function ensureRuntime(maxWorkers?: number) {
-  if (runtimeDisabled) return;
-  if (runtimeReady) return;
-
-  try {
-    initRuntime({ maxWorkers: maxWorkers ?? defaultWorkerCount() });
-    runtimeReady = true;
-  } catch (err) {
-    // Disable runtime on repeated failures to avoid noisy errors
-    runtimeDisabled = true;
-    console.warn('[multithread/runtime] initRuntime failed, disabling multithread runtime', err);
-  }
-}
+  'crossOriginIsolated' in globalThis &&
+  globalThis.crossOriginIsolated === true;
 
 /** Whether SharedArrayBuffer + crossOriginIsolated are available. */
 export const supportsSharedArrayBuffer = SAB_AVAILABLE;
@@ -69,48 +39,62 @@ export function destroySABRuntime() {
   return sabRuntime.destroy();
 }
 
+function disableRuntime(message: string, err: unknown) {
+  runtimeDisabled = true;
+  runtimeReady = false;
+  jobInFlight = false;
+  pendingResult = null;
+  worker?.terminate();
+  worker = null;
+  console.warn(`[multithread/runtime] ${message} - disabling runtime`, err);
+}
+
+/** Initialize one dedicated module worker (idempotent). */
+export function ensureRuntime(_maxWorkers?: number) {
+  if (runtimeDisabled || runtimeReady) return;
+
+  try {
+    const currentWorker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+
+    currentWorker.onmessage = (
+      event: MessageEvent<{ ok: boolean; value?: SimResult; error?: unknown }>
+    ) => {
+      if (worker !== currentWorker) return;
+      jobInFlight = false;
+
+      if (!event.data.ok) {
+        disableRuntime('worker job failed', event.data.error);
+        return;
+      }
+
+      pendingResult = event.data.value ?? null;
+    };
+
+    currentWorker.onerror = (event: ErrorEvent) => {
+      event.preventDefault();
+      if (worker === currentWorker) {
+        disableRuntime('worker failed', event.error ?? event.message);
+      }
+    };
+
+    worker = currentWorker;
+    runtimeReady = true;
+  } catch (err) {
+    disableRuntime('failed to initialize worker', err);
+  }
+}
+
 /** Non-blocking tick: starts a worker job if none is in flight. */
 export function tickSimulation(input: SimInput) {
   if (runtimeDisabled) return;
-  if (!runtimeReady) ensureRuntime();
-  if (!runtimeReady) return; // init failed
-  if (jobInFlight) return;
+  ensureRuntime();
+  if (!runtimeReady || jobInFlight || !worker) return;
 
   try {
     jobInFlight = true;
-
-    // Use `move` helper to transfer/mark large buffers for zero-copy transfer when possible.
-    const movable = move({ ...input });
-
-    const handle = spawn(movable, simulateStep as unknown as (args: SimInput) => unknown);
-
-    // join the handle and store the result as pending; don't block the caller.
-    void handle.join().then(
-      (res: unknown) => {
-        jobInFlight = false;
-        if (res && typeof res === 'object') {
-          const r = res as { ok?: boolean; value?: unknown; error?: unknown };
-          if (r.ok) {
-            pendingResult = r.value as SimResult;
-          } else {
-            console.warn(
-              '[multithread/runtime] worker job failed or returned an error',
-              r.error ?? r
-            );
-          }
-        } else {
-          console.warn('[multithread/runtime] worker returned unexpected result', res);
-        }
-      },
-      (err: unknown) => {
-        jobInFlight = false;
-        console.warn('[multithread/runtime] worker.join() rejected', err);
-      }
-    );
+    worker.postMessage(input);
   } catch (err) {
-    jobInFlight = false;
-    runtimeDisabled = true;
-    console.warn('[multithread/runtime] spawn failed - disabling runtime', err);
+    disableRuntime('failed to submit worker job', err);
   }
 }
 
@@ -124,11 +108,12 @@ export function takePendingResult(): SimResult | null {
 /** Destroy/disable the runtime (best-effort). */
 export function destroyRuntime() {
   try {
-    shutdown();
+    worker?.terminate();
   } catch {
     /* ignore */
   }
 
+  worker = null;
   runtimeReady = false;
   jobInFlight = false;
   pendingResult = null;

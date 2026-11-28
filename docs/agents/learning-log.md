@@ -33,6 +33,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: rendering tests simulate repeated store position updates and assert stable scene/arena render counts, geometry reuse/disposal, and direct mesh movement.
 
+## 2026-11-28 — dedicated physics worker bundle
+
+- Symptom: the `multithreading` package serialized `simulateStep` without its module imports, causing `ReferenceError: stepBallFrame is not defined` and a retry every frame.
+- Fix: run the kernel in a dedicated Vite-bundled module worker, terminate and disable that runtime on worker errors, and allocate transfer buffers only when the runtime is usable.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: worker regressions are covered in `src/test/multithread.runtime.test.ts` and `src/test/framemanager.multithread.test.tsx`.
+
 ## 2026-06-18 — dependency upgrade lint compatibility
 
 - Symptom: upgrading the toolchain surfaced a `react-hooks/set-state-in-effect` error in `SettingsPanel`, and the prior lockfiles also resolved `postprocessing@6.39.0`, which warned about `three@0.184.0`.
