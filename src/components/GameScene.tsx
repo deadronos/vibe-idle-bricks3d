@@ -23,7 +23,6 @@ export function GameScene() {
   const graphicsQuality = useGameStore((state) => state.settings.graphicsQuality);
   const enableParticles = useGameStore((state) => state.settings.enableParticles);
   const bricks = useGameStore((state) => state.bricks);
-  const balls = useGameStore((state) => state.balls);
   const rapierActive = useGameStore((state) => state.rapierActive ?? false);
   const regenerateBricks = useGameStore((state) => state.regenerateBricks);
 
@@ -41,7 +40,7 @@ export function GameScene() {
         <SceneSetup pixelRatio={pixelRatio}>
           <Lighting enableShadows={enableShadows} shadowSize={shadowSize} />
           <ArenaLayer />
-          <BallsLayer balls={balls} rapierActive={rapierActive} computedQuality={computedQuality} />
+          <BallsLayer rapierActive={rapierActive} computedQuality={computedQuality} />
           <BricksLayer bricks={bricks} onRegenerate={regenerateBricks} />
           {enableParticles && particleCount > 0 && <ParticleSystem maxParticles={particleCount} />}
           <FloatingText />

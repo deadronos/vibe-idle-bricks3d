@@ -1,4 +1,5 @@
-import { useRef, useEffect } from 'react';
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGameStore } from '../store/gameStore';
 import { getRenderingOptions } from './GameScene/utils';
 import type { Mesh } from 'three';
@@ -25,11 +26,12 @@ export function Ball({ ball }: BallProps) {
   const { computedQuality } = getRenderingOptions(settings);
   const segments = computedQuality === 'high' ? 16 : computedQuality === 'medium' ? 12 : 8;
 
-  useEffect(() => {
-    // Debug: Ball component mount/update - ball.id, ball.position
-    if (!meshRef.current) return;
-    meshRef.current.position.set(ball.position[0], ball.position[1], ball.position[2]);
-  }, [ball.id, ball.position]);
+  useFrame(() => {
+    const current = useGameStore.getState().balls.find((item) => item.id === ball.id);
+    if (!current || !meshRef.current) return;
+
+    meshRef.current.position.set(current.position[0], current.position[1], current.position[2]);
+  });
 
   return (
     <mesh ref={meshRef} position={ball.position} castShadow>
