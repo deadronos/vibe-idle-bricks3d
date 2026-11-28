@@ -126,7 +126,7 @@ export function MobileUpgrades() {
           onClick={() => setOpen(true)}
           aria-label="Open upgrades drawer"
         >
-          ⚙️
+          ⬆️
         </button>
       </div>
 
