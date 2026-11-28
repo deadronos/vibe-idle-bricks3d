@@ -32,3 +32,10 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Fix: moved the SAB status refresh trigger from the mount effect to the modal ref callback so the settings panel still refreshes on open without tripping the new React hooks lint rule, then refreshed the npm and pnpm lockfiles so both resolve `postprocessing@6.39.1`.
 - Docs updated: `README.md`, `memory/techContext.md`, `docs/agents/learning-log.md`.
 - Follow-up: after future dependency bumps, watch for React compiler lint rules becoming stricter even when runtime behavior stays correct, and keep both tracked lockfiles synchronized.
+
+## 2026-11-28 — prestige reset and Wave 5 gate
+
+- Symptom: `performPrestige` rebuilt default state without restoring unlocked achievements or settings, and the reward formula allowed prestige before the UI's stated Wave 5 requirement.
+- Fix: preserve `unlockedAchievements` and `settings` during prestige, and gate rewards with the shared `PRESTIGE_MIN_WAVE` constant used by both prestige UI components.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: prestige tests cover the Wave 5 reward boundary and persistence of achievements/settings; keep eligibility checks aligned with the shared constant.
