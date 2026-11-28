@@ -1,7 +1,8 @@
 ---
 description: 'Playwright test generation instructions'
-applyTo: '**'
 ---
+
+Use this guidance when explicitly writing Playwright browser tests in a project that has a Playwright suite. For this repository’s configured test runner and paths, see the [validation guide](../../docs/agents/testing-and-validation.md).
 
 ## Test Writing Guidelines
 
@@ -21,7 +22,7 @@ applyTo: '**'
 
 ### File Organization
 
-- **Location**: Store all test files in the `tests/` directory.
+- **Location**: Use the test directory configured by the Playwright project.
 - **Naming**: Use the convention `<feature-or-page>.spec.ts` (e.g., `login.spec.ts`, `search.spec.ts`).
 - **Scope**: Aim for one test file per major application feature or page.
 

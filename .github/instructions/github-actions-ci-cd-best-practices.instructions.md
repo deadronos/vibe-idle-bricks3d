@@ -50,15 +50,19 @@ jobs:
       artifact_path: ${{ steps.package_app.outputs.path }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
         with:
-          node-version: 18
+          version: 10
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
       - name: Install dependencies and build
         run: |
-          npm ci
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm run build
       - name: Package application
         id: package_app
         run: | # Assume this creates a 'dist.zip' file
@@ -170,9 +174,18 @@ jobs:
   lint:
     permissions:
       contents: read # This job only needs to read code, override workflow default
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: npm run lint
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
 ```
 
 ### **4. Dependency Review and Software Composition Analysis (SCA)**
@@ -229,27 +242,15 @@ jobs:
 - **Principle:** Cache dependencies and build outputs to significantly speed up subsequent workflow runs.
 - **Deeper Dive:**
   - **Cache Hit Ratio:** Aim for a high cache hit ratio by designing effective cache keys.
-  - **Cache Keys:** Use a unique key based on file hashes (e.g., `hashFiles('**/package-lock.json')`, `hashFiles('**/requirements.txt')`) to invalidate the cache only when dependencies change.
+  - **Cache Keys:** Use a unique key based on file hashes (e.g., `hashFiles('pnpm-lock.yaml')`, `hashFiles('**/requirements.txt')`) to invalidate the cache only when dependencies change.
   - **Restore Keys:** Use `restore-keys` for fallbacks to older, compatible caches.
   - **Cache Scope:** Understand that caches are scoped to the repository and branch.
 - **Guidance for Copilot:**
-  - Use `actions/cache@v3` for caching common package manager dependencies (Node.js `node_modules`, Python `pip` packages, Java Maven/Gradle dependencies) and build artifacts.
+  - Use `actions/cache@v4` for caching common package manager dependencies (Node.js `node_modules`, Python `pip` packages, Java Maven/Gradle dependencies) and build artifacts.
   - Design highly effective cache keys using `hashFiles` to ensure optimal cache hit rates.
   - Advise on using `restore-keys` to gracefully fall back to previous caches.
-- **Example (Advanced Caching for Monorepo):**
 
-```yaml
-- name: Cache Node.js modules
-  uses: actions/cache@v3
-  with:
-    path: |
-      ~/.npm
-      ./node_modules # For monorepos, cache specific project node_modules
-    key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}-${{ github.run_id }}
-    restore-keys: |
-      ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}-
-      ${{ runner.os }}-node-
-```
+For this repository, use the pnpm cache setup in the [Rapier smoke workflow](../workflows/rapier-init-smoke.yml).
 
 ### **2. Matrix Strategies for Parallelization**
 
@@ -273,17 +274,19 @@ jobs:
       fail-fast: false # Run all tests even if one fails
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node-version: [16.x, 18.x, 20.x]
-        browser: [chromium, firefox]
+        node-version: [22.x, 24.x]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Install Playwright browsers
-        run: npx playwright install ${{ matrix.browser }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Run tests
-        run: npm test
+        run: pnpm run test:run
 ```
 
 ### **3. Self-Hosted Runners**
@@ -567,7 +570,7 @@ This section provides an expanded guide to diagnosing and resolving frequent pro
 - **Root Causes:** Incorrect cache key logic, `path` mismatch, cache size limits, or frequent cache invalidation.
 - **Actionable Steps:**
   - **Validate Cache Keys:**
-    - Verify `key` and `restore-keys` are correct and dynamically change only when dependencies truly change (e.g., `key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}`). A cache key that is too dynamic will always result in a miss.
+    - Verify `key` and `restore-keys` are correct and dynamically change only when dependencies truly change (e.g., `key: ${{ runner.os }}-node-${{ hashFiles('pnpm-lock.yaml') }}`). A cache key that is too dynamic will always result in a miss.
     - Use `restore-keys` to provide fallbacks for slight variations, increasing cache hit chances.
   - **Check `path`:**
     - Ensure the `path` specified in `actions/cache` for saving and restoring corresponds exactly to the directory where dependencies are installed or artifacts are generated.

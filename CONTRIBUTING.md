@@ -1,20 +1,9 @@
 # Contributing
 
-Thanks for helping with Idle Bricks 3D — your contributions matter.
+Follow the [development workflow](docs/agents/workflow.md) and [validation checklist](docs/agents/testing-and-validation.md) before opening a pull request.
 
-## Rapier default flip gating
+## Rapier changes
 
-- Because Rapier relies on WASM initialization which can behave differently across CI environments, any PR that flips the default `useRapierPhysics` flag to `true` MUST include a successful `rapier-init-smoke` CI run.
-- The `rapier-init-smoke` CI job runs `src/test/rapier.smoke.test.ts` and will fail fast if `initRapier()` or a minimal `createWorld()` call fails.
+Rapier is enabled by default. Run `pnpm run test:rapier-smoke` when changing its initialization or defaults. The [GitHub Actions job](.github/workflows/rapier-init-smoke.yml) runs the same smoke test. It checks WASM initialization and steps a world when creation succeeds. It also accepts the expected `Failed to create Rapier World` error, so verify world creation separately when changing that path.
 
-Local testing:
-
-```bash
-# run the Rapier smoke test locally
-pnpm run test:rapier-smoke
-
-# override CI gating / debug on platforms where WASM fails
-RAPIER=false pnpm run test:rapier-smoke
-```
-
-If the smoke test fails on your CI environment, consult the project maintainers before flipping the default — we may need to add platform-specific fixes or a rollout plan with feature flags.
+For local diagnosis, `RAPIER=false pnpm run test:rapier-smoke` bypasses the Rapier checks in the smoke test.

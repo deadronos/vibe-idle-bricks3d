@@ -97,9 +97,6 @@ See `docs/SHAREDARRAYBUFFER.md` for more details and caveats about cross-origin 
 The repository uses Vitest for unit and integration tests. Useful scripts are available in `package.json` (run with `pnpm`):
 
 ```bash
-# Run tests (headless / default)
-pnpm run test
-
 # Run tests once (CI-friendly)
 pnpm run test:run
 
@@ -125,18 +122,7 @@ A few notable directories and docs:
 
 ## Contributing & development notes
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. This project enforces formatting and linting rules via Prettier and ESLint and uses TypeScript in strict mode — please run the following locally before opening PRs:
-
-```bash
-pnpm run format      # Prettier
-pnpm run lint        # ESLint
-pnpm run typecheck   # TypeScript strict build
-pnpm run test:run    # Run all tests once
-```
-
-Please follow the repository's coding guidelines and the spec-driven workflow in `.github/instructions` when adding larger changes.
-
-There are also end-to-end tests under `tests/e2e` and a number of Rapier-focused smoke/integration tests under `src/test/rapier`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance and the [validation guide](docs/agents/testing-and-validation.md) for Oxlint, Oxfmt, and the TypeScript and Vitest checks. Rapier-focused tests live under `src/test/`. Vitest also runs the component and helper tests under `tests/e2e/`.
 
 ## How to Play
 

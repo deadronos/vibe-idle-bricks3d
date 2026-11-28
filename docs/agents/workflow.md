@@ -1,31 +1,8 @@
-# Workflow
+# Development Workflow
 
-This file captures the default development workflow for the repository.
+1. Read the relevant source and run the baseline lint, typecheck, and test commands in the [validation guide](testing-and-validation.md).
+2. Make focused changes that follow the existing code patterns and keep TypeScript strict.
+3. Format the changed files and run the full [validation checklist](testing-and-validation.md).
+4. Update affected guidance and record the fix or change in the [learning log](learning-log.md).
 
-## Before making changes
-
-1. Read the relevant source files.
-2. Check the current lint status.
-3. Run type checking.
-4. Run tests that cover the affected area.
-
-## When making changes
-
-- Make minimal, focused edits.
-- Follow existing code patterns.
-- Keep TypeScript strict.
-- Prefer small, testable increments.
-- Format code before finishing.
-
-## After making changes
-
-Run the standard validation set:
-
-- `npm run typecheck`
-- `npm run lint`
-- `npm run test:run`
-- `npm run build`
-
-## Documentation update rule
-
-When a fix, behavior change, or error resolution changes how the repo should be worked on, update the relevant docs in `docs/agents/` so the next agent does not rediscover the same lesson the hard way.
+For substantial changes that need a written design or implementation plan, use the [spec-driven workflow](../../.github/instructions/spec-driven-workflow-v1.instructions.md) and the [Memory Bank conventions](../../.github/instructions/memory-bank.instructions.md). For existing work, start with the [design index](../../memory/designs/_index.md) or the [task index](../../memory/tasks/_index.md).

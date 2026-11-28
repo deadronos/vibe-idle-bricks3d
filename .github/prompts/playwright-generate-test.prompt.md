@@ -25,6 +25,8 @@ model: 'Claude Sonnet 4.5'
 
 Your goal is to generate a Playwright test based on the provided scenario after completing all prescribed steps.
 
+Use this prompt for an explicitly requested Playwright test with a configured Playwright runner. See the [Playwright writing guide](../instructions/playwright-typescript.instructions.md) and the [repository validation guide](../../docs/agents/testing-and-validation.md).
+
 ## Specific Instructions
 
 - You are given a scenario, and you need to generate a playwright test for it. If the user does not provide a scenario, you will ask them to provide one.

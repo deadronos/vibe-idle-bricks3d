@@ -1,6 +1,6 @@
 # Roles and Responsibilities
 
-These notes extract the role guidance from `AGENTS.md` into smaller, easier-to-load chunks.
+Use these roles when a task calls for coordinated planning, implementation, and review. See the [Conductor preset](../../.github/agents/Conductor.agent.md) for the opt-in staged workflow.
 
 ## Conductor
 
@@ -10,7 +10,7 @@ These notes extract the role guidance from `AGENTS.md` into smaller, easier-to-l
 
 ## Planning
 
-- Review `gameStore.ts` for state structure.
+- Review `src/store/gameStore.ts` and its slices for state structure.
 - Check component props and types.
 - Understand ball physics before changing simulation behavior.
 
@@ -18,7 +18,7 @@ These notes extract the role guidance from `AGENTS.md` into smaller, easier-to-l
 
 - Follow React Three Fiber patterns.
 - Use Zustand conventions from the existing store.
-- Add explicit TypeScript types.
+- Keep TypeScript strict and define types at component and store boundaries.
 - Avoid unnecessary render churn.
 
 ## Code review
