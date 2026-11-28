@@ -1,17 +1,21 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 
 const overlayStyle: CSSProperties = {
-  position: 'absolute',
+  position: 'fixed',
   top: 12,
-  right: 12,
-  padding: '8px 10px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: 200,
+  padding: '8px 12px',
   borderRadius: 8,
-  background: 'rgba(10, 12, 20, 0.8)',
+  background: 'rgba(10, 12, 20, 0.85)',
+  border: '1px solid rgba(74, 144, 226, 0.35)',
   color: '#e0e6ff',
   fontSize: 12,
   lineHeight: 1.4,
   pointerEvents: 'none',
   boxShadow: '0 6px 16px rgba(0, 0, 0, 0.35)',
+  textAlign: 'center',
 };
 
 /**
