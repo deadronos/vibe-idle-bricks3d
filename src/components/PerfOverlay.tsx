@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 const overlayStyle: CSSProperties = {
   position: 'absolute',
@@ -16,19 +16,14 @@ const overlayStyle: CSSProperties = {
 
 /**
  * Performance metrics overlay.
- * Enabled via query parameter `?perf=1` or `?perf=true`.
+ * Controlled by Settings; `?perf=1` or `?perf=true` sets its initial UI state.
  * Displays FPS and frame time.
  *
+ * @param {Object} props - Component props.
+ * @param {boolean} props.enabled - Whether to measure and display performance metrics.
  * @returns {JSX.Element | null} The overlay component.
  */
-export function PerfOverlay() {
-  const enabled = useMemo(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    const value = params.get('perf');
-    return value === '1' || value === 'true';
-  }, []);
-
+export function PerfOverlay({ enabled }: { enabled: boolean }) {
   const [fps, setFps] = useState(0);
   const [frameMs, setFrameMs] = useState(0);
 

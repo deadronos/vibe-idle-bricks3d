@@ -158,3 +158,10 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Fix: preserve `unlockedAchievements` and `settings` during prestige, and gate rewards with the shared `PRESTIGE_MIN_WAVE` constant used by both prestige UI components.
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: prestige tests cover the Wave 5 reward boundary and persistence of achievements/settings; keep eligibility checks aligned with the shared constant.
+
+## 2026-11-28 — settings feedback, reset confirmation, and toasts
+
+- Symptom: Settings exposed SAB Initialize/Shutdown actions that only logged failures to the console, had no Reset Save affordance, and the FPS overlay was URL-only; achievement and offline-earning messages were only written to an sr-only live region.
+- Fix: report SAB success/error inline (`role=status`/`role=alert`), verify the runtime's actual initialized state and disable actions accordingly, add a confirmed Reset Save flow, move `PerfOverlay` under `UI` with a Settings checkbox (keeping `?perf=1`), add visual auto-dismissing toasts for new achievements and announcements, and surface crit chance plus prestige multiplier in `StatsPanel`.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/settingspanel.test.tsx` and `src/test/ui.toasts.test.tsx` cover reset confirmation, overlay wiring, toast dedupe/dismissal, and SAB success/failure paths; keep the visual toast region `aria-hidden` so the existing sr-only live region remains the single announcement source.

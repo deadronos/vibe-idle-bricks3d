@@ -3,20 +3,42 @@ import { useGameStore } from '../../store/gameStore';
 import type { GameSettings } from '../../store/types';
 import './UI.css';
 
+interface SettingsPanelProps {
+  onClose: () => void;
+  showPerfOverlay: boolean;
+  onTogglePerfOverlay: () => void;
+}
+
+interface SabFeedback {
+  type: 'success' | 'error';
+  message: string;
+}
+
+const getErrorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 /**
  * Modal panel for game settings configuration.
- * Allows toggling graphics options, sound, and physics engine.
+ * Allows toggling graphics options, sound, physics engine, and performance overlay.
  *
  * @param {Object} props - Component props.
  * @param {Function} props.onClose - Callback to close the settings panel.
+ * @param {boolean} props.showPerfOverlay - Whether the performance overlay is visible.
+ * @param {Function} props.onTogglePerfOverlay - Callback to toggle the performance overlay.
  * @returns {JSX.Element} The settings panel component.
  */
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
+export function SettingsPanel({
+  onClose,
+  showPerfOverlay,
+  onTogglePerfOverlay,
+}: SettingsPanelProps) {
   const settings = useGameStore((state) => state.settings);
   const toggleSetting = useGameStore((state) => state.toggleSetting);
   const setGraphicsQuality = useGameStore((state) => state.setGraphicsQuality);
+  const resetGame = useGameStore((state) => state.resetGame);
   const modalRef = React.useRef<HTMLDivElement | null>(null);
   const isMountedRef = React.useRef<boolean>(true);
+  const [confirmReset, setConfirmReset] = React.useState(false);
 
   const settingLabels: Record<keyof GameSettings, string> = {
     enableBloom: 'Bloom',
@@ -30,9 +52,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     debugMode: 'Debug Mode (Logs)',
   };
 
-  // SAB runtime info and runtime actions (defensive: require at runtime)
+  // SAB runtime info and runtime actions are loaded through browser-safe ESM imports.
   const [sabAvailable, setSabAvailable] = React.useState<boolean>(false);
   const [sabInitialized, setSabInitialized] = React.useState<boolean>(false);
+  const [sabBusy, setSabBusy] = React.useState(false);
+  const [sabFeedback, setSabFeedback] = React.useState<SabFeedback | null>(null);
 
   const refreshSabStatus = React.useCallback(async () => {
     try {
@@ -41,18 +65,89 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         import('../../engine/multithread/sabRuntime'),
       ]);
 
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) return null;
 
-      setSabAvailable(Boolean(mt.supportsSharedArrayBuffer));
-      setSabInitialized(Boolean(sabRuntime && sabRuntime.isInitialized?.()));
+      const available = Boolean(mt.supportsSharedArrayBuffer && sabRuntime.available?.());
+      const initialized = available && Boolean(sabRuntime.isInitialized?.());
+      setSabAvailable(available);
+      setSabInitialized(initialized);
+      return { available, initialized };
     } catch (e) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) return null;
 
       console.warn('[SettingsPanel] SAB status check error:', e);
       setSabAvailable(false);
       setSabInitialized(false);
+      setSabFeedback({
+        type: 'error',
+        message: `Unable to check SAB runtime: ${getErrorMessage(e)}`,
+      });
+      return null;
     }
   }, []);
+
+  const handleInitializeSAB = async () => {
+    setSabBusy(true);
+    setSabFeedback(null);
+
+    try {
+      const { default: mt } = await import('../../engine/multithread/runtime');
+      if (!isMountedRef.current) return;
+
+      const started = mt.ensureSABRuntime(128);
+      const status = await refreshSabStatus();
+      if (!isMountedRef.current) return;
+
+      if (!started || !status?.initialized) {
+        setSabFeedback({
+          type: 'error',
+          message:
+            'SAB initialization failed. Check that SharedArrayBuffer is available and cross-origin isolation is enabled.',
+        });
+      } else {
+        setSabFeedback({ type: 'success', message: 'SAB initialized successfully.' });
+      }
+    } catch (e) {
+      if (!isMountedRef.current) return;
+      setSabFeedback({
+        type: 'error',
+        message: `Failed to initialize SAB: ${getErrorMessage(e)}`,
+      });
+    } finally {
+      if (isMountedRef.current) setSabBusy(false);
+    }
+  };
+
+  const handleShutdownSAB = async () => {
+    setSabBusy(true);
+    setSabFeedback(null);
+
+    try {
+      const { default: mt } = await import('../../engine/multithread/runtime');
+      if (!isMountedRef.current) return;
+
+      mt.destroySABRuntime();
+      const status = await refreshSabStatus();
+      if (!isMountedRef.current) return;
+
+      if (status?.initialized) {
+        setSabFeedback({
+          type: 'error',
+          message: 'SAB shutdown failed: runtime is still initialized.',
+        });
+      } else if (status) {
+        setSabFeedback({ type: 'success', message: 'SAB shut down successfully.' });
+      }
+    } catch (e) {
+      if (!isMountedRef.current) return;
+      setSabFeedback({
+        type: 'error',
+        message: `Failed to shut down SAB: ${getErrorMessage(e)}`,
+      });
+    } finally {
+      if (isMountedRef.current) setSabBusy(false);
+    }
+  };
 
   const handleModalRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -74,14 +169,18 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
 
     if (root) {
       // Focus first focusable element
-      const focusables = root.querySelectorAll<HTMLElement>(
-        'a[href], button, textarea, input, select, [tabindex]:not([tabindex="-1"])'
-      );
-      const first = focusables[0];
+      const getFocusables = () =>
+        (
+          root.querySelector<HTMLElement>('.reset-confirm-dialog') ?? root
+        ).querySelectorAll<HTMLElement>(
+          'a[href], button, textarea, input, select, [tabindex]:not([tabindex="-1"])'
+        );
+      const first = getFocusables()[0];
       if (first) first.focus();
 
       onKeyDown = (e: KeyboardEvent) => {
         if (e.key !== 'Tab') return;
+        const focusables = getFocusables();
         if (focusables.length === 0) return;
         // const focusedIndex = Array.prototype.indexOf.call(focusables, document.activeElement);
         if (e.shiftKey) {
@@ -101,7 +200,12 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       document.addEventListener('keydown', onKeyDown);
 
       onEsc = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') onClose();
+        if (e.key !== 'Escape') return;
+        if (root.querySelector('.reset-confirm-dialog')) {
+          setConfirmReset(false);
+        } else {
+          onClose();
+        }
       };
       document.addEventListener('keydown', onEsc);
     }
@@ -150,6 +254,13 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           })()}
 
           <div className="setting-item">
+            <label>
+              <input type="checkbox" checked={showPerfOverlay} onChange={onTogglePerfOverlay} />
+              Show FPS / Performance Overlay
+            </label>
+          </div>
+
+          <div className="setting-item">
             <label htmlFor="graphics-quality">Graphics Quality</label>
             <select
               id="graphics-quality"
@@ -165,7 +276,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             </select>
           </div>
 
-          <div className="setting-item sab-status">
+          <div className="setting-item sab-status" aria-busy={sabBusy}>
             <div>
               <strong>SharedArrayBuffer Runtime</strong>
             </div>
@@ -178,39 +289,81 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 <>
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const { default: mt } = await import('../../engine/multithread/runtime');
-                        mt.ensureSABRuntime(128);
-
-                        await refreshSabStatus();
-                      } catch (e) {
-                        console.warn('[SettingsPanel] Initialize SAB error:', e);
-                      }
-                    }}
+                    onClick={handleInitializeSAB}
+                    disabled={sabBusy || sabInitialized}
                   >
                     Initialize SAB
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const { default: mt } = await import('../../engine/multithread/runtime');
-                        mt.destroySABRuntime();
-
-                        await refreshSabStatus();
-                      } catch (e) {
-                        console.warn('[SettingsPanel] Shutdown SAB error:', e);
-                      }
-                    }}
+                    onClick={handleShutdownSAB}
+                    disabled={sabBusy || !sabInitialized}
                   >
                     Shutdown SAB
                   </button>
                 </>
               )}
             </div>
+            {sabFeedback && (
+              <p
+                className={`sab-feedback ${sabFeedback.type}`}
+                role={sabFeedback.type === 'error' ? 'alert' : 'status'}
+              >
+                {sabFeedback.message}
+              </p>
+            )}
+          </div>
+
+          <div className="setting-item reset-save">
+            <button
+              type="button"
+              className="settings-action danger"
+              onClick={() => setConfirmReset(true)}
+            >
+              Reset Save
+            </button>
           </div>
         </div>
+
+        {confirmReset && (
+          <div className="reset-confirm-overlay" onClick={() => setConfirmReset(false)}>
+            <div
+              className="reset-confirm-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="reset-save-heading"
+              aria-describedby="reset-save-description"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 id="reset-save-heading">Reset Save?</h3>
+              <p id="reset-save-description">
+                This permanently deletes your score, upgrades, achievements, prestige progress, and
+                settings. This cannot be undone.
+              </p>
+              <div className="reset-confirm-actions">
+                <button
+                  type="button"
+                  className="settings-action"
+                  autoFocus
+                  onClick={() => setConfirmReset(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="settings-action danger"
+                  onClick={() => {
+                    resetGame();
+                    setConfirmReset(false);
+                    onClose();
+                  }}
+                >
+                  Yes, Reset Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -27,6 +27,33 @@
   border: 0;
 }
 
+.toast-region {
+  position: fixed;
+  top: calc(20px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  width: min(360px, calc(100vw - 40px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 12px 16px;
+  border: 1px solid rgba(74, 144, 226, 0.65);
+  border-left: 4px solid #4a90e2;
+  border-radius: 10px;
+  background: rgba(10, 14, 22, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
 .panel {
   background: rgba(0, 0, 0, 0.7);
   -webkit-backdrop-filter: blur(10px);
@@ -522,6 +549,8 @@ button:focus,
   border-radius: 16px;
   padding: 24px;
   min-width: 300px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   box-shadow: 0 0 40px rgba(74, 144, 226, 0.2);
   position: relative;
 }
@@ -604,6 +633,67 @@ button:focus,
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.settings-action,
+.sab-controls button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid rgba(74, 144, 226, 0.5);
+  border-radius: 8px;
+  background: rgba(74, 144, 226, 0.16);
+  color: #fff;
+  cursor: pointer;
+}
+
+.settings-action.danger {
+  border-color: rgba(226, 74, 74, 0.65);
+  background: rgba(226, 74, 74, 0.16);
+}
+
+.settings-action:disabled,
+.sab-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.reset-confirm-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.82);
+  border-radius: inherit;
+}
+
+.reset-confirm-dialog {
+  width: min(360px, 100%);
+  padding: 20px;
+  border: 1px solid rgba(226, 74, 74, 0.65);
+  border-radius: 12px;
+  background: #141820;
+}
+
+.reset-confirm-dialog h3 {
+  margin: 0 0 8px;
+  color: #fff;
+}
+
+.reset-confirm-dialog p {
+  margin: 0;
+  color: #ccc;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.reset-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
 /* SAB runtime status */
 .sab-status {
   padding-top: 6px;
@@ -616,6 +706,20 @@ button:focus,
 
 .sab-controls button {
   margin-right: 8px;
+}
+
+.sab-feedback {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sab-feedback.success {
+  color: #7ee787;
+}
+
+.sab-feedback.error {
+  color: #ff7b72;
 }
 
 /* Multiplier Selector */
