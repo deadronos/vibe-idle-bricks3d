@@ -17,14 +17,22 @@ export const effects = {
    * @param {string} color - The color of the brick.
    * @param {number} amount - The damage amount.
    * @param {boolean} critical - Whether the hit was critical.
+   * @param {number} combo - The combo count after this hit.
    */
-  emitBrickHit: (position: Vector3Tuple, color: string, amount: number, critical = false) => {
+  emitBrickHit: (
+    position: Vector3Tuple,
+    color: string,
+    amount: number,
+    critical = false,
+    combo?: number
+  ) => {
     effectBus.emit({
       type: 'brick_hit',
       position,
       color,
       amount,
       critical,
+      combo,
     });
   },
   /**
@@ -49,7 +57,8 @@ export const effects = {
 const processSingleHit = (
   state: GameState,
   workingBricks: Brick[],
-  hit: { brickId: string; damage: number; critical?: boolean }
+  hit: { brickId: string; damage: number; critical?: boolean },
+  comboCount: number
 ): { nextBricks: Brick[]; scoreGain: number; bricksDestroyedGain: number } => {
   const brickIndex = workingBricks.findIndex((b) => b.id === hit.brickId);
   if (brickIndex === -1) {
@@ -65,7 +74,7 @@ const processSingleHit = (
 
   const newHealth = brick.health - actualDamage;
 
-  effects.emitBrickHit(brick.position, brick.color, actualDamage, hit.critical);
+  effects.emitBrickHit(brick.position, brick.color, actualDamage, hit.critical, comboCount + 1);
 
   if (newHealth <= 0) {
     effects.emitBrickDestroy(brick.position, brick.color);
@@ -144,7 +153,7 @@ export const createHitsSlice: GameStoreSlice<{
       lastHitTime: 0,
     })),
 
-  applyHits: (hits: { brickId: string; damage: number }[]) => {
+  applyHits: (hits: { brickId: string; damage: number; critical?: boolean }[]) => {
     if (!hits || hits.length === 0) return;
 
     set((state) => {
@@ -152,18 +161,25 @@ export const createHitsSlice: GameStoreSlice<{
       let totalScoreGain = 0;
       let totalBricksDestroyedGain = 0;
       let successfulHits = 0;
+      const now = Date.now();
+      let comboCount =
+        state.comboCount > 0 && now - state.lastHitTime <= 3000 ? state.comboCount : 0;
 
       for (const hit of hits) {
         const { nextBricks, scoreGain, bricksDestroyedGain } = processSingleHit(
           state,
           currentBricks,
-          hit
+          hit,
+          comboCount
         );
         const hitApplied = nextBricks !== currentBricks;
         currentBricks = nextBricks;
         totalScoreGain += scoreGain;
         totalBricksDestroyedGain += bricksDestroyedGain;
-        if (hitApplied) successfulHits++;
+        if (hitApplied) {
+          successfulHits++;
+          comboCount++;
+        }
       }
 
       const score = state.score + totalScoreGain;
@@ -171,12 +187,9 @@ export const createHitsSlice: GameStoreSlice<{
 
       let comboUpdate = {};
       if (successfulHits > 0) {
-        const now = Date.now();
-        const continuesCombo = state.comboCount > 0 && now - state.lastHitTime <= 3000;
-        const newComboCount = (continuesCombo ? state.comboCount : 0) + successfulHits;
-        const newComboMultiplier = Math.min(1 + newComboCount * 0.05, 3);
+        const newComboMultiplier = Math.min(1 + comboCount * 0.05, 3);
         comboUpdate = {
-          comboCount: newComboCount,
+          comboCount,
           comboMultiplier: newComboMultiplier,
           lastHitTime: now,
         };
@@ -208,6 +221,8 @@ export const createHitsSlice: GameStoreSlice<{
         wave: nextWave,
         maxWaveReached,
       });
+
+      effectBus.emit({ type: 'wave_clear', amount: nextWave });
 
       return {
         bricks: createInitialBricks(nextWave),

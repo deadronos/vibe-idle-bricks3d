@@ -1,4 +1,5 @@
 import type { GameStoreSlice } from '../types';
+import { effectBus } from '../../../systems/EffectEventBus';
 import {
   checkAndUnlockAchievements,
   getLegacyBallDamageLevel,
@@ -154,6 +155,7 @@ export const createUpgradesSlice: GameStoreSlice<
           ballDamage,
           ballDamageLevel,
         });
+        effectBus.emit({ type: 'upgrade_purchase' });
         return {
           score,
           ballDamage,
@@ -176,6 +178,7 @@ export const createUpgradesSlice: GameStoreSlice<
         const ballSpeed = Math.min(MAX_BALL_SPEED, state.ballSpeed + 0.02 * count);
         const score = state.score - cost;
         const unlockedAchievements = checkAndUnlockAchievements(state, { score, ballSpeed });
+        effectBus.emit({ type: 'upgrade_purchase' });
         return {
           score,
           ballSpeed,
@@ -205,6 +208,7 @@ export const createUpgradesSlice: GameStoreSlice<
           newBalls.push(createInitialBall(state.ballSpeed, state.ballDamage));
         }
         const unlockedAchievements = checkAndUnlockAchievements(state, { score, ballCount });
+        effectBus.emit({ type: 'upgrade_purchase' });
         return {
           score,
           ballCount,
@@ -227,6 +231,7 @@ export const createUpgradesSlice: GameStoreSlice<
         const critChance = currentCrit + 0.01 * count;
         const score = state.score - cost;
         const unlockedAchievements = checkAndUnlockAchievements(state, { score, critChance });
+        effectBus.emit({ type: 'upgrade_purchase' });
         return {
           score,
           critChance,
