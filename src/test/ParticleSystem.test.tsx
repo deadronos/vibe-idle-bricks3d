@@ -124,7 +124,7 @@ describe('ParticleSystem', () => {
     }>;
 
     expect(material.props).toMatchObject({
-      vertexColors: true,
+      color: '#ffffff',
       toneMapped: false,
       emissive: '#ffffff',
       emissiveIntensity: 2,
