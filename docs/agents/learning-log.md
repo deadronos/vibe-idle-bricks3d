@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — time-based brick hit combos
+
+- Symptom: `applyHits` only updated combo state when at least two bricks were hit in one frame, so a single-ball game could never start a combo.
+- Fix: count each valid hit, start a combo on the first hit, continue it when consecutive hits are at most 3000 ms apart, and restart it after the window expires. Re-key the combo count for a short pulse while keeping the display container mounted.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/progression/hits.test.ts` covers single hits across frames, the inclusive three-second boundary, expiry, batched hits, and missing bricks; `src/test/ComboDisplay.test.tsx` covers visibility and smooth updates.
+
 ## 2026-11-28 — preserve special brick identity across damage states
 
 - Symptom: the shared instanced-brick material and hardcoded orange damage color made golden, armor, explosive, and normal bricks look identical below half health.

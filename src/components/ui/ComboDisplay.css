@@ -19,7 +19,7 @@
     0 0 30px rgba(255, 215, 0, 0.4),
     2px 2px 4px rgba(0, 0, 0, 0.8);
   margin-bottom: 0.5rem;
-  animation: comboPulse 0.5s ease-in-out infinite;
+  animation: comboPulse 0.25s ease-out;
 }
 
 .combo-bonus {
@@ -44,12 +44,11 @@
 }
 
 @keyframes comboPulse {
-  0%,
-  100% {
-    transform: scale(1);
+  from {
+    transform: scale(1.15);
   }
 
-  50% {
-    transform: scale(1.05);
+  to {
+    transform: scale(1);
   }
 }
