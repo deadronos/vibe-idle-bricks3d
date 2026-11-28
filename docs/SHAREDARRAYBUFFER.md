@@ -86,4 +86,3 @@ Manual integration test flow (dev)
 Security
 
 - Only enable these headers when you understand the security implications and have reviewed third-party resources used by the page.
-

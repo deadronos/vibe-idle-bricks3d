@@ -326,7 +326,7 @@ export function FrameManager() {
       const velocitiesArr = new Float32Array(count * 3);
       const radiiArr = new Float32Array(count);
       const damagesArr = new Float32Array(count);
-      const ids: string[] = new Array(count);
+      const ids: string[] = Array.from({ length: count });
 
       for (let i = 0; i < count; i++) {
         const b = balls[i];

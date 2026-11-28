@@ -40,7 +40,7 @@ export const createInitialBricks = (wave: number): Brick[] => {
   const layers = 3;
   const spacing = 1.8;
   const totalBricks = rows * cols * layers;
-  const bricks: Brick[] = new Array(totalBricks);
+  const bricks: Brick[] = Array.from({ length: totalBricks });
   let idx = 0;
 
   for (let layer = 0; layer < layers; layer++) {

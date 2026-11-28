@@ -40,7 +40,7 @@ export function simulateStep(input: SimInput): SimResult {
 
   const outPositions = new Float32Array(count * 3);
   const outVelocities = new Float32Array(count * 3);
-  const hitBrickIds: (string | null)[] = new Array(count).fill(null);
+  const hitBrickIds: (string | null)[] = Array.from({ length: count }, () => null);
 
   for (let i = 0; i < count; i++) {
     const posOff = i * 3;
