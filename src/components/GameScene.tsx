@@ -1,5 +1,5 @@
+import { lazy, Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { useGameStore } from '../store/gameStore';
 import { ParticleSystem } from './effects/ParticleSystem';
 import { FloatingText } from './effects/FloatingText';
@@ -10,6 +10,10 @@ import { Lighting } from './GameScene/Lighting';
 import { SceneSetup } from './GameScene/SceneSetup';
 import { getRenderingOptions } from './GameScene/utils';
 import './ui/GameScene.css';
+
+const BloomEffects = lazy(() =>
+  import('./GameScene/BloomEffects').then((module) => ({ default: module.BloomEffects }))
+);
 
 /**
  * Main 3D game scene component.
@@ -46,14 +50,9 @@ export function GameScene() {
           <FloatingText />
         </SceneSetup>
         {enableBloom && (
-          <EffectComposer>
-            <Bloom
-              intensity={bloomIntensity}
-              luminanceThreshold={0.85}
-              luminanceSmoothing={0.9}
-              mipmapBlur
-            />
-          </EffectComposer>
+          <Suspense fallback={null}>
+            <BloomEffects intensity={bloomIntensity} />
+          </Suspense>
         )}
       </Canvas>
     </div>

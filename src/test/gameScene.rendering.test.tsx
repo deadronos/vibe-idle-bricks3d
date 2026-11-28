@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ball } from '../store/types';
 import { useGameStore } from '../store/gameStore';
@@ -64,17 +64,22 @@ describe('GameScene rendering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useGameStore.setState({ balls: [ball] });
+    useGameStore.setState((state) => ({
+      settings: { ...state.settings, enableBloom: false },
+    }));
   });
 
-  it('reserves bloom for bright neon and emissive highlights', () => {
+  it('reserves bloom for bright neon and emissive highlights', async () => {
     useGameStore.setState({
       settings: { ...useGameStore.getState().settings, enableBloom: true },
     });
 
     render(<GameScene />);
 
-    expect(renders.bloom).toHaveBeenCalledWith(
-      expect.objectContaining({ luminanceThreshold: 0.85 })
+    await waitFor(() =>
+      expect(renders.bloom).toHaveBeenCalledWith(
+        expect.objectContaining({ luminanceThreshold: 0.85 })
+      )
     );
   });
 
@@ -95,5 +100,23 @@ describe('GameScene rendering', () => {
     expect(renders.arena).toHaveBeenCalledTimes(1);
     expect(renders.balls).toHaveBeenCalledTimes(1);
     expect(renders.bricks).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the deferred bloom effects when enabled', async () => {
+    useGameStore.setState((state) => ({
+      settings: { ...state.settings, enableBloom: true },
+    }));
+
+    render(<GameScene />);
+
+    await waitFor(() => expect(renders.bloom).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      useGameStore.setState((state) => ({
+        settings: { ...state.settings, enableBloom: false },
+      }));
+    });
+
+    expect(renders.bloom).toHaveBeenCalledTimes(1);
   });
 });

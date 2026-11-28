@@ -47,6 +47,27 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: `src/test/geometricBackground.test.tsx` covers batching, instance transforms/colors, edge counts, quality gating, and resource disposal.
 
+## 2026-11-28 — defer and split the 3D production bundles
+
+- Symptom: Vite 8.4 / Rolldown warned about the 1,477.53 kB application entry and the 4,335.10 kB Rapier compatibility bundle; everything was loaded before the HUD could render.
+- Fix: lazy-load `GameScene` and its Bloom effects, and configure `build.rolldownOptions.output.codeSplitting` groups for React, Three.js core/renderer, React Three Fiber/Drei, postprocessing, and Rapier. Vendor groups use a 450 kB target and `includeDependenciesRecursively: false` so shared state dependencies cannot pull the 3D libraries into the initial entry.
+- Bundle metrics (Vite 8.4.0, minified JS):
+
+  | Metric                                    |            Before |              After |
+  | ----------------------------------------- | ----------------: | -----------------: |
+  | Initial JS (entry, React vendor, runtime) |       1,477.53 kB |          262.30 kB |
+  | Initial JS gzip                           |         422.61 kB |           81.77 kB |
+  | Deferred game scene                       | 1,477.53 kB entry |          172.24 kB |
+  | Three.js core / renderer                  |             entry | 383.11 / 365.03 kB |
+  | React vendor                              |             entry |          218.23 kB |
+  | Rapier compatibility chunk                |       4,335.10 kB |        4,335.10 kB |
+  | Chunks over 500 kB                        |                 2 |                  1 |
+
+  Initial JS decreased 82.3% raw and 80.7% gzip. Rapier stays deferred and grouped but remains one 4,335.10 kB chunk because `@dimforge/rapier3d-compat` embeds its WASM as base64 in a single module; splitting an individual module further is not supported. This is the one justified size warning, so the global warning limit remains 500 kB.
+
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/App.lazy.test.tsx` verifies HUD-first loading and `src/test/gameScene.rendering.test.tsx` covers conditional deferred Bloom loading. A headless Chrome production smoke check loaded the split GameScene/Three.js graph and initialized Rapier 0.21.0 with no console errors. Re-measure both initial static imports and deferred chunk graphs after future dependency or lazy-loading changes.
+
 ## 2026-11-28 — guard global shortcuts during UI interaction
 
 - Symptom: Space and U triggered game shortcuts while users were operating form controls or an open modal.
