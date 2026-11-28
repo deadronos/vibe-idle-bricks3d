@@ -23,13 +23,13 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 2 — Mobile & Desktop UX Blockers
+## Batch 2 — Mobile & Desktop UX Blockers (Done)
 
 > Goal: Make the HUD clean, readable, and fully interactive on both desktop and mobile (`390×844`).
 
-- [ ] **#112** — Fix mobile bottom-bar overlap occluding Pause button and Achievements panel (`#111`)
-- [ ] **#113** — Refine desktop HUD sizing (`upgrades-panel` width), spacing, and bottom hint legibility (`#111`)
-- [ ] **#114** — Guard global keyboard shortcuts (`Space`, `U`) when modals are open or inputs are focused (`#111`)
+- [x] **#112** — Fix mobile bottom-bar overlap occluding Pause button and Achievements panel (`#111`, PR `#131`)
+- [x] **#113** — Refine desktop HUD sizing (`upgrades-panel` width), spacing, and bottom hint legibility (`#111`, PR `#130`)
+- [x] **#114** — Guard global keyboard shortcuts (`Space`, `U`) when modals are open or inputs are focused (`#111`, PR `#129`)
 
 ---
 
