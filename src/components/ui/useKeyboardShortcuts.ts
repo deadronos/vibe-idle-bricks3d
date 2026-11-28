@@ -12,6 +12,14 @@ export const useKeyboardShortcuts = () => {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (
+        document.querySelector('[role="dialog"]') ||
+        target?.closest('input, select, textarea, button, [contenteditable]')
+      ) {
+        return;
+      }
+
       if (event.code === 'Space') {
         event.preventDefault();
         togglePause();
