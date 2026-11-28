@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-28 — keep frame physics out of React scene subscriptions
+
+- Symptom: non-Rapier physics replaced the Zustand ball array every frame, re-rendering `GameScene` and allocating undisposed arena edge geometry 60 times per second.
+- Fix: subscribe the scene only to stable settings/entity state, compare ball render identity/appearance in `BallsLayer`, and read current ball positions directly inside `Ball`'s `useFrame`; memoize arena box/edge geometry and dispose both on unmount.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: rendering tests simulate repeated store position updates and assert stable scene/arena render counts, geometry reuse/disposal, and direct mesh movement.
+
 ## 2026-06-18 — dependency upgrade lint compatibility
 
 - Symptom: upgrading the toolchain surfaced a `react-hooks/set-state-in-effect` error in `SettingsPanel`, and the prior lockfiles also resolved `postprocessing@6.39.0`, which warned about `three@0.184.0`.
