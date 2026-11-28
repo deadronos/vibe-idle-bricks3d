@@ -1,0 +1,74 @@
+# Next Issues Roadmap (`scatch.md`)
+
+Organized execution batches for upcoming work on **Idle Bricks 3D**.
+
+## Umbrella Issues
+
+- **#102** — [Umbrella] P0 Runtime Bugs, Memory Leaks & Physics Correctness
+- **#107** — [Umbrella] Rendering Performance & 3D Graphics Optimization
+- **#111** — [Umbrella] UI/UX, Mobile Layout & Accessibility Polish
+- **#116** — [Umbrella] Gameplay Balance, Core Loop & Game Scope
+- **#122** — [Umbrella] Code Quality, Cleanup & Maintainability
+
+---
+
+## Batch 1 — P0 Stability, Leaks & Data Correctness
+
+> Goal: Eliminate console errors, GPU memory leaks, visual scaling bugs, and save/prestige data loss.
+
+- [ ] **#103** — Fix per-frame `ReferenceError: stepBallFrame is not defined` worker crash loop (`#102`)
+- [ ] **#104** — Fix 60 fps `GameScene` re-renders and per-frame GPU geometry leak in `Arena` (`#102`)
+- [ ] **#105** — Fix `BallsInstanced` 4x double-scaling bug and hardcoded white color (`#102`)
+- [ ] **#106** — Fix `performPrestige` wiping achievements/settings and align Wave 5 prestige threshold (`#102`)
+
+---
+
+## Batch 2 — Mobile & Desktop UX Blockers
+
+> Goal: Make the HUD clean, readable, and fully interactive on both desktop and mobile (`390×844`).
+
+- [ ] **#112** — Fix mobile bottom-bar overlap occluding Pause button and Achievements panel (`#111`)
+- [ ] **#113** — Refine desktop HUD sizing (`upgrades-panel` width), spacing, and bottom hint legibility (`#111`)
+- [ ] **#114** — Guard global keyboard shortcuts (`Space`, `U`) when modals are open or inputs are focused (`#111`)
+
+---
+
+## Batch 3 — 3D Rendering Performance & Visual Fidelity
+
+> Goal: Slash draw calls (~2,200+ → <20), remove 60 fps React state churn, and tune effects/contrast.
+
+- [ ] **#108** — Instance `GeometricBackground` blocks and gate `MeshReflectorMaterial` by `graphicsQuality` (`#107`)
+- [ ] **#109** — Refactor `FloatingText` off 60 fps React `setState` and improve number contrast (`#107`)
+- [ ] **#110** — Short-circuit `ParticleSystem` when idle and fix particle glow / bloom threshold (`#107`)
+- [ ] **#86** — _(Pre-existing)_ Reduce oversized production chunks
+
+---
+
+## Batch 4 — Gameplay Feel, Combo & Economy Balance
+
+> Goal: Fix the broken combo trigger, smooth out progression curves, and make special bricks readable.
+
+- [ ] **#117** — Fix Combo system trigger so consecutive hits within 3s build combo (`#116`)
+- [ ] **#118** — Rebalance upgrade cost curves vs. wave income and cap/sub-step ball speed (`#116`)
+- [ ] **#119** — Differentiate special brick types (`golden`, `armor`, `explosive`) visually across damage states (`#116`)
+
+---
+
+## Batch 5 — Audio, Controls & Codebase Hygiene
+
+> Goal: Wire up sound, add missing player controls/toasts, and remove dead code & tech debt.
+
+- [ ] **#115** — Add missing HUD/Settings controls (Reset Save, PerfOverlay toggle, Crit/Prestige stats) and visual toasts (`#111`)
+- [ ] **#120** — Implement Web Audio synthesized SFX wired to the `enableSound` setting (`#116`)
+- [ ] **#123** — Clean up dead code (`Brick.tsx`, root `patch_*.cjs`), broken `rectAreaLight` props, and dual Rapier brick sync (`#122`)
+- [ ] **#84** — _(Pre-existing)_ Make `SettingsPanel` SAB controls ESM-safe
+- [ ] **#85** — _(Pre-existing)_ Add explicit Rapier teardown when physics disabled
+- [ ] **#87** — _(Pre-existing)_ Remove placeholder skipped mobile drawer e2e spec
+
+---
+
+## Batch 6 — Core Loop & Game Scope Expansion
+
+> Goal: Deepen active + idle replayability once stability, performance, and balance are solid.
+
+- [ ] **#121** — Expand core gameplay scope: click-to-damage, wave formations/bosses, ball types, and prestige perks (`#116`)
