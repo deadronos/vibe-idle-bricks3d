@@ -44,13 +44,6 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
-              name: 'postprocessing-vendor',
-              test: /node_modules[\\/]@react-three[\\/]postprocessing[\\/]/,
-              priority: 20,
-              maxSize: 450 * 1024,
-              includeDependenciesRecursively: false,
-            },
-            {
               // The compat package embeds its WASM as base64 in this single module.
               name: 'rapier',
               test: /node_modules[\\/]@dimforge[\\/]rapier3d-compat[\\/]/,
