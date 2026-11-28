@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../../store/gameStore';
+import { PRESTIGE_MIN_WAVE } from '../../store/constants';
 import { PrestigeModal } from './PrestigeModal';
 import { UpgradesList } from './UpgradesList';
 import type { BuyMultiplier } from '../../store/types';
@@ -16,7 +17,7 @@ export function UpgradesPanel() {
   const setBuyMultiplier = useGameStore((state) => state.setBuyMultiplier);
 
   const [showPrestige, setShowPrestige] = React.useState(false);
-  const canPrestige = maxWaveReached >= 5;
+  const canPrestige = maxWaveReached >= PRESTIGE_MIN_WAVE;
 
   const multipliers: BuyMultiplier[] = [1, 10, 100, 'max'];
 

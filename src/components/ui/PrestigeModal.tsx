@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../../store/gameStore';
+import { PRESTIGE_MIN_WAVE } from '../../store/constants';
 import './PrestigeModal.css';
 
 /**
@@ -200,8 +201,10 @@ export function PrestigeModal({ onClose }: PrestigeModalProps) {
         ) : (
           <>
             <div className="prestige-requirement">
-              <p>Prestige is available starting at Wave 5</p>
-              <p className="requirement-detail">Current Wave: {maxWaveReached} / 5</p>
+              <p>Prestige is available starting at Wave {PRESTIGE_MIN_WAVE}</p>
+              <p className="requirement-detail">
+                Current Wave: {maxWaveReached} / {PRESTIGE_MIN_WAVE}
+              </p>
             </div>
 
             <div className="prestige-actions">
