@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   calculateBallDamageCost,
   calculateBallSpeedCost,
@@ -10,6 +10,11 @@ import { MAX_BALL_SPEED, MAX_CRIT_CHANCE } from '../../store/constants';
 import * as createInitials from '../../store/createInitials';
 import * as balls from '../../store/slices/balls';
 import type { Ball } from '../../store/types';
+import { effectBus } from '../../systems/EffectEventBus';
+
+vi.mock('../../systems/EffectEventBus', () => ({
+  effectBus: { emit: vi.fn() },
+}));
 
 vi.mock('../../store/achievements', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../store/achievements')>();
@@ -63,6 +68,10 @@ describe('upgrades slice', () => {
   });
 
   describe('actions', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
     it('upgradeBallDamage should upgrade if score is sufficient', () => {
       const slice = buildSlice();
       const state = {
@@ -82,6 +91,7 @@ describe('upgrades slice', () => {
       expect(result.ballDamage).toBe(2);
       expect(result.ballDamageLevel).toBe(2);
       expect(balls.updateBallDamages).toHaveBeenCalled();
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'upgrade_purchase' });
     });
 
     it('upgradeBallSpeed should upgrade if score is sufficient', () => {
@@ -102,6 +112,7 @@ describe('upgrades slice', () => {
       expect(result.score).toBe(75); // 100 - 25
       expect(result.ballSpeed).toBeCloseTo(0.12);
       expect(balls.updateBallSpeeds).toHaveBeenCalled();
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'upgrade_purchase' });
     });
 
     it('upgradeBallCount should upgrade if score is sufficient and below max', () => {
@@ -125,6 +136,7 @@ describe('upgrades slice', () => {
       expect(result.ballCount).toBe(2);
       expect(result.balls.length).toBe(2);
       expect(createInitials.createInitialBall).toHaveBeenCalled();
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'upgrade_purchase' });
     });
 
     it('should not upgrade if score is insufficient', () => {
@@ -143,6 +155,7 @@ describe('upgrades slice', () => {
       const result = updater(state);
 
       expect(result).toEqual(state);
+      expect(effectBus.emit).not.toHaveBeenCalled();
     });
 
     it('upgradeCritChance should upgrade if score is sufficient', () => {
@@ -161,6 +174,7 @@ describe('upgrades slice', () => {
 
       expect(result.score).toBe(150); // 300 - 150
       expect(result.critChance).toBeCloseTo(0.01);
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'upgrade_purchase' });
     });
 
     it('upgradeCritChance should not upgrade if score insufficient', () => {

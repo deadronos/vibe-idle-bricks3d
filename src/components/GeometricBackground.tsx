@@ -345,24 +345,6 @@ function NeonLighting() {
         distance={150}
         decay={2}
       />
-
-      {/* Fill lights for the floor */}
-      <rectAreaLight
-        width={width * 4}
-        height={height * 4}
-        color={NEON_CYAN}
-        intensity={5}
-        position={[-width * 2, 0, -depth]}
-        lookAt={() => new THREE.Vector3(0, 0, 0)}
-      />
-      <rectAreaLight
-        width={width * 4}
-        height={height * 4}
-        color={NEON_MAGENTA}
-        intensity={5}
-        position={[width * 2, 0, -depth]}
-        lookAt={() => new THREE.Vector3(0, 0, 0)}
-      />
     </group>
   );
 }

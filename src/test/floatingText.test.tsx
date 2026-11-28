@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloatingText } from '../components/effects/FloatingText';
-import { effectBus, type EffectEvent } from '../systems/EffectEventBus';
+import { effectBus, type SpatialEffectEvent } from '../systems/EffectEventBus';
 
 interface MockTextMesh extends THREE.Mesh {
   text: string;
@@ -72,7 +72,7 @@ vi.mock('@react-three/drei', async () => {
   };
 });
 
-function emitEffect(overrides: Partial<EffectEvent> = {}) {
+function emitEffect(overrides: Partial<SpatialEffectEvent> = {}) {
   act(() => {
     effectBus.emit({
       type: 'brick_hit',

@@ -100,6 +100,7 @@ describe('hits slice', () => {
         color: 'red',
         amount: 5,
         critical: false,
+        combo: 1,
       });
     });
 
@@ -120,7 +121,7 @@ describe('hits slice', () => {
       slice.applyHits([{ brickId: 'brick1', damage: 30, critical: true }]);
 
       expect(effectBus.emit).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'brick_hit', amount: 30, critical: true })
+        expect.objectContaining({ type: 'brick_hit', amount: 30, critical: true, combo: 1 })
       );
     });
 
@@ -164,6 +165,9 @@ describe('hits slice', () => {
       expect(state.comboCount).toBe(2);
       expect(state.comboMultiplier).toBe(1.1);
       expect(state.lastHitTime).toBe(3000);
+      expect(effectBus.emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: 'brick_hit', combo: 2 })
+      );
     });
 
     it('should continue a combo at the three-second boundary', () => {
@@ -206,6 +210,18 @@ describe('hits slice', () => {
       expect(state.comboCount).toBe(3);
       expect(state.comboMultiplier).toBe(1.15);
       expect(state.lastHitTime).toBe(500);
+    });
+
+    it('emits a wave-clear event when regenerating the next wave', () => {
+      const state = createState({ wave: 1, maxWaveReached: 1, score: 100 });
+      mockSet.mockImplementation((fn: Parameters<StoreApi<GameState>['setState']>[0]) => {
+        if (typeof fn === 'function') Object.assign(state, fn(state));
+      });
+
+      slice.regenerateBricks();
+
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'wave_clear', amount: 2 });
+      expect(state.wave).toBe(2);
     });
   });
 });

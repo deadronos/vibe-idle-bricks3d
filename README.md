@@ -176,7 +176,6 @@ src/
 │   ├── Arena.tsx
 │   ├── Ball.tsx
 │   ├── BallsInstanced.tsx
-│   ├── Brick.tsx
 │   ├── GameScene.tsx
 │   ├── GeometricBackground.tsx
 │   ├── PerfOverlay.tsx

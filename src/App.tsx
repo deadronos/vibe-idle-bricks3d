@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { UI } from './components/ui/UI';
+import { SoundEffects } from './systems/SoundEffects';
 
 const GameScene = lazy(() =>
   import('./components/GameScene').then((module) => ({ default: module.GameScene }))
@@ -18,6 +19,7 @@ function App() {
         <GameScene />
       </Suspense>
       <UI />
+      <SoundEffects />
     </div>
   );
 }

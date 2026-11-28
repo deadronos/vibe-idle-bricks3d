@@ -519,7 +519,7 @@ button:focus,
 @media (prefers-reduced-motion: reduce) {
   .combo-count,
   .combo-bonus,
-  .prestige-trigger.active,
+  .prestige-trigger.available,
   .gear-icon {
     animation: none !important;
     transition: none !important;
