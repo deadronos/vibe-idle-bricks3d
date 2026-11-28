@@ -33,14 +33,14 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 3 — 3D Rendering Performance & Visual Fidelity
+## Batch 3 — 3D Rendering Performance & Visual Fidelity (Done)
 
 > Goal: Slash draw calls (~2,200+ → <20), remove 60 fps React state churn, and tune effects/contrast.
 
-- [ ] **#108** — Instance `GeometricBackground` blocks and gate `MeshReflectorMaterial` by `graphicsQuality` (`#107`)
-- [ ] **#109** — Refactor `FloatingText` off 60 fps React `setState` and improve number contrast (`#107`)
-- [ ] **#110** — Short-circuit `ParticleSystem` when idle and fix particle glow / bloom threshold (`#107`)
-- [ ] **#86** — _(Pre-existing)_ Reduce oversized production chunks
+- [x] **#108** — Instance `GeometricBackground` blocks and gate `MeshReflectorMaterial` by `graphicsQuality` (`#107`, PR `#135`)
+- [x] **#109** — Refactor `FloatingText` off 60 fps React `setState` and improve number contrast (`#107`, PR `#134`)
+- [x] **#110** — Short-circuit `ParticleSystem` when idle and fix particle glow / bloom threshold (`#107`, PR `#133`)
+- [x] **#86** — _(Pre-existing)_ Reduce oversized production chunks (PR `#136`)
 
 ---
 
