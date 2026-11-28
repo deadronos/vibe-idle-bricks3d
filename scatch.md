@@ -12,14 +12,14 @@ Organized execution batches for upcoming work on **Idle Bricks 3D**.
 
 ---
 
-## Batch 1 — P0 Stability, Leaks & Data Correctness
+## Batch 1 — P0 Stability, Leaks & Data Correctness (Done)
 
 > Goal: Eliminate console errors, GPU memory leaks, visual scaling bugs, and save/prestige data loss.
 
-- [ ] **#103** — Fix per-frame `ReferenceError: stepBallFrame is not defined` worker crash loop (`#102`)
-- [ ] **#104** — Fix 60 fps `GameScene` re-renders and per-frame GPU geometry leak in `Arena` (`#102`)
-- [ ] **#105** — Fix `BallsInstanced` 4x double-scaling bug and hardcoded white color (`#102`)
-- [ ] **#106** — Fix `performPrestige` wiping achievements/settings and align Wave 5 prestige threshold (`#102`)
+- [x] **#103** — Fix per-frame `ReferenceError: stepBallFrame is not defined` worker crash loop (`#102`, PR `#128`)
+- [x] **#104** — Fix 60 fps `GameScene` re-renders and per-frame GPU geometry leak in `Arena` (`#102`, PR `#127`)
+- [x] **#105** — Fix `BallsInstanced` 4x double-scaling bug and hardcoded white color (`#102`, PR `#125`)
+- [x] **#106** — Fix `performPrestige` wiping achievements/settings and align Wave 5 prestige threshold (`#102`, PR `#126`)
 
 ---
 
