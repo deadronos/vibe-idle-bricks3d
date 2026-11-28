@@ -1,9 +1,15 @@
 import type { Vector3Tuple } from 'three';
+import type { PrestigePerkId, PrestigePerkLevels } from './prestigePerks';
 
 /**
  * Brick types available in the game.
  */
-export type BrickType = 'normal' | 'golden' | 'armor' | 'explosive';
+export type BrickType = 'normal' | 'golden' | 'armor' | 'explosive' | 'boss';
+
+/**
+ * Ball behaviours available in the game.
+ */
+export type BallType = 'normal' | 'piercing' | 'splash' | 'sniper';
 
 /**
  * Represents a single brick in the game world.
@@ -43,6 +49,8 @@ export interface Ball {
   damage: number;
   /** Color hex string. */
   color: string;
+  /** Behaviour applied on brick hits. */
+  type?: BallType;
 }
 
 /**
@@ -115,6 +123,10 @@ export interface GameDataState {
   vibeCrystals: number;
   prestigeLevel: number;
   prestigeMultiplier: number;
+  /** Permanent perks purchased with Vibe Crystals. */
+  prestigePerks: PrestigePerkLevels;
+  /** Ball types unlocked by reaching wave milestones. */
+  unlockedBallTypes: BallType[];
   // Combo system
   comboCount: number;
   comboMultiplier: number;
@@ -156,6 +168,10 @@ export interface UpgradeState {
   ballSpeed: number;
   ballCount: number;
   critChance: number;
+  /** Damage dealt by clicking a brick. */
+  clickDamage: number;
+  /** Number of click damage upgrades purchased. */
+  clickDamageLevel: number;
 }
 
 /**
@@ -175,10 +191,14 @@ export interface GameActions {
   upgradeBallSpeed: () => void;
   upgradeBallCount: () => void;
   upgradeCritChance: () => void;
+  upgradeClickDamage: () => void;
   getBallDamageCost: () => number;
   getBallSpeedCost: () => number;
   getBallCountCost: () => number;
   getCritChanceCost: () => number;
+  getClickDamageCost: () => number;
+  /** Applies click damage to a brick. */
+  clickBrick: (id: string) => void;
   resetGame: () => void;
   queueBallSpawns: (count: number) => void;
   tryProcessBallSpawnQueue: () => void;
@@ -191,13 +211,17 @@ export interface GameActions {
   // Prestige actions
   performPrestige: () => void;
   getPrestigeReward: () => number;
+  purchasePrestigePerk: (perkId: PrestigePerkId) => void;
+  getPrestigePerkCost: (perkId: PrestigePerkId) => number;
   // Combo actions
   resetCombo: () => void;
   // Rapier control APIs (runtime)
   setUseRapierPhysics?: (enabled: boolean) => void;
   setRapierActive?: (active: boolean) => void;
   setRapierInitError?: (msg: string | null) => void;
-  applyHits: (hits: Array<{ brickId: string; damage: number; critical?: boolean }>) => void;
+  applyHits: (
+    hits: Array<{ brickId: string; damage: number; critical?: boolean; ballType?: BallType }>
+  ) => void;
 }
 
 /**

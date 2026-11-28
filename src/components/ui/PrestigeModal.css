@@ -109,6 +109,71 @@
   margin: 1.5rem 0;
 }
 
+.prestige-skills h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #ffd700;
+  text-align: center;
+}
+
+.prestige-perk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 215, 0, 0.2);
+  border-radius: 8px;
+}
+
+.prestige-perk-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.prestige-perk-name {
+  font-weight: bold;
+  color: #fff;
+}
+
+.prestige-perk-level {
+  color: #aaa;
+  font-size: 0.8rem;
+}
+
+.prestige-perk-desc {
+  color: #aaa;
+  font-size: 0.8rem;
+}
+
+.prestige-perk-buy,
+.prestige-perk-max {
+  flex-shrink: 0;
+  padding: 0.4rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
+}
+
+.prestige-perk-buy {
+  cursor: pointer;
+}
+
+.prestige-perk-buy:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.prestige-perk-max {
+  color: #4ecdc4;
+  background: rgba(78, 205, 196, 0.15);
+}
+
 .prestige-reward {
   text-align: center;
   margin-bottom: 1rem;

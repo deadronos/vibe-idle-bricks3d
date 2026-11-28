@@ -1,4 +1,4 @@
-import type { AchievementDefinition } from './types';
+import type { AchievementDefinition, BallType } from './types';
 
 /**
  * Palette of colors used for bricks.
@@ -27,6 +27,33 @@ export const DEFAULT_BALL_SPEED = 0.1;
 export const DEFAULT_BALL_DAMAGE = 1;
 /** Default starting ball count. */
 export const DEFAULT_BALL_COUNT = 1;
+/** Default damage dealt by a click. */
+export const DEFAULT_CLICK_DAMAGE = 1;
+/** Damage multiplier applied by each click damage upgrade. */
+export const CLICK_DAMAGE_UPGRADE_MULTIPLIER = 1.5;
+/** A boss brick spawns every N waves. */
+export const BOSS_WAVE_INTERVAL = 5;
+/** Extra critical chance for sniper balls. */
+export const SNIPER_CRIT_BONUS = 0.15;
+/** Extra critical damage granted by each Overcharge perk level. */
+export const CRIT_MULTIPLIER_PER_LEVEL = 0.25;
+/** Extra offline earnings granted by each Moonlighting perk level. */
+export const OFFLINE_EFFICIENCY_PER_LEVEL = 0.1;
+
+/** Ball types unlocked as the player reaches each wave. */
+export const BALL_TYPE_UNLOCKS: ReadonlyArray<{ type: BallType; wave: number }> = [
+  { type: 'piercing', wave: 3 },
+  { type: 'splash', wave: 6 },
+  { type: 'sniper', wave: 9 },
+];
+
+/** Distinct colors so each ball type is readable at a glance. */
+export const BALL_TYPE_COLORS: Record<BallType, string> = {
+  normal: '#FFFFFF',
+  piercing: '#4ECDC4',
+  splash: '#FFA500',
+  sniper: '#FF69B4',
+};
 /** Scaling factor for wave brick health. */
 export const WAVE_HEALTH_SCALE_FACTOR = 0.08;
 /** Scaling factor for wave score rewards. */

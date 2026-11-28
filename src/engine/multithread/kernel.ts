@@ -56,6 +56,7 @@ export function simulateStep(input: SimInput): SimResult {
       radius: radii[i],
       damage: Number(damages[i]),
       color: '#ffffff',
+      type: 'normal',
     };
 
     const { nextPosition, nextVelocity, hitBrickId } = stepBallFrame(ball, delta, arena, bricks);
@@ -112,6 +113,7 @@ export function simulateStepInPlace(
       radius: radii[i],
       damage: Number(damages[i]),
       color: '#ffffff',
+      type: 'normal',
     };
 
     const { nextPosition, nextVelocity, hitBrickId } = stepBallFrame(ball, delta, arena, bricks);

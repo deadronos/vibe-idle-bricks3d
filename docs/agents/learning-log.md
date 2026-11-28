@@ -165,3 +165,10 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Fix: report SAB success/error inline (`role=status`/`role=alert`), verify the runtime's actual initialized state and disable actions accordingly, add a confirmed Reset Save flow, move `PerfOverlay` under `UI` with a Settings checkbox (keeping `?perf=1`), add visual auto-dismissing toasts for new achievements and announcements, and surface crit chance plus prestige multiplier in `StatsPanel`.
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: `src/test/settingspanel.test.tsx` and `src/test/ui.toasts.test.tsx` cover reset confirmation, overlay wiring, toast dedupe/dismissal, and SAB success/failure paths; keep the visual toast region `aria-hidden` so the existing sr-only live region remains the single announcement source.
+
+## 2026-11-28 — issue #121: clicks, formations, ball types, and prestige perks
+
+- Symptom: bricks could only be damaged by balls, every wave used the same box layout, all balls behaved identically, and prestige crystals had no spend sink.
+- Fix: route instanced brick clicks through `clickBrick` + a score-funded tap-damage upgrade; cycle box/pyramid/hollow-cube/spiral/shielded-core formations with a boss brick every fifth wave; unlock piercing/splash/sniper balls by wave and apply armor bypass, splash damage, and bonus crit in the hit pipeline; add persistent prestige perks for starting balls, offline earnings, crit damage, and per-wave damage.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: `src/test/issue121.features.test.ts` covers click damage, formations/bosses, ball-type effects, and perk purchases; `src/test/persistence/rehydrate.test.ts` covers perk/ball-type restoration.

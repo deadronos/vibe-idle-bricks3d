@@ -18,6 +18,12 @@ const SPECIAL_MATERIALS = {
     metalness: 0.2,
     roughness: 0.4,
   },
+  boss: {
+    emissive: '#8A2BE2',
+    emissiveIntensity: 0.6,
+    metalness: 0.5,
+    roughness: 0.3,
+  },
 } as const;
 
 /**
@@ -36,7 +42,8 @@ interface BricksInstancedProps {
  * @returns {JSX.Element} The instanced meshes.
  */
 export function BricksInstanced({ bricks }: BricksInstancedProps) {
-  const { setMeshRef, handlePointerMove, handlePointerOut } = useInstancedBricks(bricks);
+  const { setMeshRef, handlePointerMove, handlePointerOut, handleClick } =
+    useInstancedBricks(bricks);
   const settings = useGameStore((state) => state.settings);
   const { computedQuality } = getRenderingOptions(settings);
   const castShadow = computedQuality !== 'low' && !!settings.enableShadows;
@@ -53,6 +60,7 @@ export function BricksInstanced({ bricks }: BricksInstancedProps) {
           receiveShadow={receiveShadow}
           onPointerMove={handlePointerMove}
           onPointerOut={handlePointerOut}
+          onClick={handleClick}
         >
           <boxGeometry args={[BRICK_SIZE.x, BRICK_SIZE.y, BRICK_SIZE.z]} />
           {computedQuality === 'low' ? (

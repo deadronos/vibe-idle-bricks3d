@@ -42,6 +42,7 @@ const TYPE_COLORS: Record<BrickType, string> = {
   golden: '#FFD700',
   armor: '#B0C4DE',
   explosive: '#FF4500',
+  boss: '#8A2BE2',
 };
 
 const makeBrick = (id: string, type: BrickType, overrides: Partial<Brick> = {}): Brick => ({
@@ -231,10 +232,13 @@ describe('useInstancedBricks', () => {
 describe('BricksInstanced', () => {
   const mockHook = () =>
     vi.spyOn(instancedBricksHook, 'useInstancedBricks').mockReturnValue({
-      meshRefs: { current: { normal: null, golden: null, armor: null, explosive: null } },
+      meshRefs: {
+        current: { normal: null, golden: null, armor: null, explosive: null, boss: null },
+      },
       setMeshRef: vi.fn(),
       handlePointerMove: vi.fn(),
       handlePointerOut: vi.fn(),
+      handleClick: vi.fn(),
     });
 
   it('uses a separate instanced mesh and distinct material for every brick type', () => {
@@ -245,9 +249,10 @@ describe('BricksInstanced', () => {
       ref: (mesh: InstancedMesh | null) => void;
     }>[];
 
-    expect(instances).toHaveLength(4);
+    expect(instances).toHaveLength(5);
     expect(instances.map((mesh) => mesh.key)).toEqual(BRICK_TYPES);
     expect(instances.map((mesh) => mesh.props.children[1].type)).toEqual([
+      'meshStandardMaterial',
       'meshStandardMaterial',
       'meshStandardMaterial',
       'meshStandardMaterial',

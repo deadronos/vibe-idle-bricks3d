@@ -1,11 +1,14 @@
 import {
+  BALL_TYPE_COLORS,
+  BALL_TYPE_UNLOCKS,
+  BOSS_WAVE_INTERVAL,
   BRICK_COLORS,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
   WAVE_HEALTH_SCALE_FACTOR,
   WAVE_SCORE_SCALE_FACTOR,
 } from './constants';
-import type { Ball, Brick, BrickType } from './types';
+import type { Ball, BallType, Brick, BrickType } from './types';
 
 /**
  * Generates a unique ID for a brick.
@@ -29,6 +32,61 @@ const generateBallId = () => `ball-${Date.now()}-${Math.random().toString(36).su
 export const scaleForWave = (base: number, wave: number, scaleFactor = WAVE_HEALTH_SCALE_FACTOR) =>
   Math.max(1, Math.round(base * (1 + scaleFactor * Math.max(0, wave - 1))));
 
+export type WaveFormation = 'box' | 'pyramid' | 'hollowCube' | 'spiral' | 'shieldedCore';
+
+/**
+ * Picks the formation for a wave. Wave 3 stays a box so early progression is stable.
+ */
+export const getWaveFormation = (wave: number): WaveFormation => {
+  if (wave % BOSS_WAVE_INTERVAL === 0) return 'shieldedCore';
+  const cycle = wave % 6;
+  if (cycle === 2) return 'pyramid';
+  if (cycle === 4) return 'hollowCube';
+  if (cycle === 0) return 'spiral';
+  return 'box';
+};
+
+const shouldKeepCell = (
+  formation: WaveFormation,
+  row: number,
+  col: number,
+  layer: number,
+  rows: number,
+  cols: number,
+  layers: number
+): boolean => {
+  switch (formation) {
+    case 'pyramid':
+      return Math.abs(col - (cols - 1) / 2) <= cols / 2 - layer;
+    case 'hollowCube':
+      return (
+        row === 0 ||
+        row === rows - 1 ||
+        col === 0 ||
+        col === cols - 1 ||
+        layer === 0 ||
+        layer === layers - 1
+      );
+    case 'spiral':
+      return (col + row * 2 + layer * 3) % 4 < 2;
+    default:
+      return true;
+  }
+};
+
+const createBossBrick = (wave: number): Brick => {
+  const health = scaleForWave(150, wave);
+  return {
+    id: generateBrickId(),
+    position: [0, 1.9, 2],
+    health,
+    maxHealth: health,
+    color: '#8A2BE2',
+    value: scaleForWave(600, wave, WAVE_SCORE_SCALE_FACTOR),
+    type: 'boss',
+  };
+};
+
 /**
  * Creates the initial set of bricks for a given wave.
  *
@@ -40,13 +98,14 @@ export const createInitialBricks = (wave: number): Brick[] => {
   const cols = 6;
   const layers = 3;
   const spacing = 1.8;
-  const totalBricks = rows * cols * layers;
-  const bricks: Brick[] = Array.from({ length: totalBricks });
-  let idx = 0;
+  const formation = getWaveFormation(wave);
+  const bricks: Brick[] = [];
 
   for (let layer = 0; layer < layers; layer++) {
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
+        if (!shouldKeepCell(formation, row, col, layer, rows, cols, layers)) continue;
+
         const baseHealth = (layer + 1) * 3;
         const health = scaleForWave(baseHealth, wave);
         const baseValue = scaleForWave((layer + 1) * 10, wave, WAVE_SCORE_SCALE_FACTOR);
@@ -74,16 +133,28 @@ export const createInitialBricks = (wave: number): Brick[] => {
           color = '#FF4500'; // OrangeRed
         }
 
-        // Ensure the very first brick is a normal brick (keeps behavior deterministic for tests)
-        // If randomness produced a special brick (golden/armor) for the first slot,
-        // explicitly reset it back to a normal brick including its value.
-        if (idx === 0) {
+        // Shielded core waves protect the center of the middle layer.
+        if (
+          formation === 'shieldedCore' &&
+          layer === 1 &&
+          row >= 1 &&
+          row <= 2 &&
+          col >= 2 &&
+          col <= 3
+        ) {
+          type = 'armor';
+          color = '#B0C4DE';
+          armorMultiplier = 0.5;
+        }
+
+        // Keep the first brick normal so early tests and deterministic behaviour hold.
+        if (bricks.length === 0) {
           type = 'normal';
           armorMultiplier = undefined;
           value = baseValue;
         }
 
-        bricks[idx++] = {
+        bricks.push({
           id: generateBrickId(),
           position: [
             (col - cols / 2 + 0.5) * spacing,
@@ -96,12 +167,36 @@ export const createInitialBricks = (wave: number): Brick[] => {
           value,
           type,
           armorMultiplier,
-        };
+        });
       }
     }
   }
 
+  if (wave % BOSS_WAVE_INTERVAL === 0) bricks.push(createBossBrick(wave));
+
   return bricks;
+};
+
+/**
+ * Adds every ball type unlocked by the given wave.
+ */
+export const getUnlockedBallTypes = (wave: number, existing: BallType[] = []): BallType[] => {
+  const unlocked = new Set<BallType>(['normal', ...existing]);
+  for (const unlock of BALL_TYPE_UNLOCKS) {
+    if (wave >= unlock.wave) unlocked.add(unlock.type);
+  }
+  return Array.from(unlocked);
+};
+
+/**
+ * Rotates through unlocked ball types so every spawn can differ.
+ */
+export const getBallTypeForIndex = (
+  unlockedBallTypes: BallType[] | undefined,
+  index: number
+): BallType => {
+  const pool = unlockedBallTypes?.length ? unlockedBallTypes : (['normal'] as BallType[]);
+  return pool[Math.abs(index) % pool.length];
 };
 
 /**
@@ -109,11 +204,13 @@ export const createInitialBricks = (wave: number): Brick[] => {
  *
  * @param {number} [speed=DEFAULT_BALL_SPEED] - The ball's speed.
  * @param {number} [damage=DEFAULT_BALL_DAMAGE] - The ball's damage.
+ * @param {BallType} [type='normal'] - The ball's behaviour.
  * @returns {Ball} The generated ball.
  */
 export const createInitialBall = (
   speed: number = DEFAULT_BALL_SPEED,
-  damage: number = DEFAULT_BALL_DAMAGE
+  damage: number = DEFAULT_BALL_DAMAGE,
+  type: BallType = 'normal'
 ): Ball => {
   // Generate a random direction vector with positive Y (upward)
   // We use cylindrical coordinates to ensure uniform distribution
@@ -131,6 +228,7 @@ export const createInitialBall = (
     velocity: [x * speed, y * speed, z * speed],
     radius: 0.3,
     damage,
-    color: '#FFFFFF',
+    color: BALL_TYPE_COLORS[type],
+    type,
   };
 };

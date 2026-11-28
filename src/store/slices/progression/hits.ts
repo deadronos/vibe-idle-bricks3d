@@ -2,8 +2,10 @@ import type { Vector3Tuple } from 'three';
 import type { GameStoreSlice } from '../types';
 import { effectBus } from '../../../systems/EffectEventBus';
 import { checkAndUnlockAchievements } from '../../achievements';
-import { createInitialBricks } from '../../createInitials';
-import type { Brick, GameState } from '../../types';
+import { createInitialBricks, getUnlockedBallTypes } from '../../createInitials';
+import { getPerkLevel } from '../../prestigePerks';
+import { updateBallDamages } from '../balls';
+import type { BallType, Brick, GameState } from '../../types';
 
 /**
  * Collection of side-effect functions for brick hits.
@@ -57,7 +59,7 @@ export const effects = {
 const processSingleHit = (
   state: GameState,
   workingBricks: Brick[],
-  hit: { brickId: string; damage: number; critical?: boolean },
+  hit: { brickId: string; damage: number; critical?: boolean; ballType?: BallType },
   comboCount: number
 ): { nextBricks: Brick[]; scoreGain: number; bricksDestroyedGain: number } => {
   const brickIndex = workingBricks.findIndex((b) => b.id === hit.brickId);
@@ -68,7 +70,8 @@ const processSingleHit = (
   const brick = workingBricks[brickIndex];
   let actualDamage = hit.damage * state.comboMultiplier;
 
-  if (brick.armorMultiplier) {
+  // Piercing balls ignore armor; all other types respect the damage reduction.
+  if (brick.armorMultiplier && hit.ballType !== 'piercing') {
     actualDamage = actualDamage * (1 - brick.armorMultiplier);
   }
 
@@ -76,12 +79,16 @@ const processSingleHit = (
 
   effects.emitBrickHit(brick.position, brick.color, actualDamage, hit.critical, comboCount + 1);
 
+  let scoreGain = 0;
+  let bricksDestroyedGain = 0;
+  let nextBricks: Brick[];
+
   if (newHealth <= 0) {
     effects.emitBrickDestroy(brick.position, brick.color);
 
-    let scoreGain = Math.floor(brick.value * state.prestigeMultiplier);
-    let bricksDestroyedGain = 1;
-    let nextBricks = workingBricks.filter((b) => b.id !== hit.brickId);
+    scoreGain = Math.floor(brick.value * state.prestigeMultiplier);
+    bricksDestroyedGain = 1;
+    nextBricks = workingBricks.filter((b) => b.id !== hit.brickId);
 
     if (brick.type === 'explosive') {
       const radiusSq = 2.5 * 2.5;
@@ -111,14 +118,47 @@ const processSingleHit = (
       }
       nextBricks = survivors;
     }
-
-    return { nextBricks, scoreGain, bricksDestroyedGain };
+  } else {
+    nextBricks = workingBricks.map((b, idx) =>
+      idx === brickIndex ? { ...b, health: newHealth } : b
+    );
   }
 
-  const nextBricks = workingBricks.map((b, idx) =>
-    idx === brickIndex ? { ...b, health: newHealth } : b
-  );
-  return { nextBricks, scoreGain: 0, bricksDestroyedGain: 0 };
+  // Splash balls deal half damage to nearby bricks on every impact.
+  if (hit.ballType === 'splash') {
+    const radiusSq = 2.5 * 2.5;
+    const splashDamage = Math.max(1, actualDamage * 0.5);
+    const survivors: Brick[] = [];
+
+    for (const other of nextBricks) {
+      if (other.id === brick.id) {
+        survivors.push(other);
+        continue;
+      }
+      const dx = other.position[0] - brick.position[0];
+      const dy = other.position[1] - brick.position[1];
+      const dz = other.position[2] - brick.position[2];
+      const distSq = dx * dx + dy * dy + dz * dz;
+
+      if (distSq > radiusSq) {
+        survivors.push(other);
+        continue;
+      }
+
+      const h = other.health - splashDamage;
+      effects.emitBrickHit(other.position, other.color, splashDamage);
+      if (h <= 0) {
+        effects.emitBrickDestroy(other.position, other.color);
+        scoreGain += Math.floor(other.value * state.prestigeMultiplier);
+        bricksDestroyedGain++;
+      } else {
+        survivors.push({ ...other, health: h });
+      }
+    }
+    nextBricks = survivors;
+  }
+
+  return { nextBricks, scoreGain, bricksDestroyedGain };
 };
 
 /**
@@ -132,13 +172,21 @@ const processSingleHit = (
  */
 export const createHitsSlice: GameStoreSlice<{
   damageBrick: (id: string, damage: number) => void;
+  clickBrick: (id: string) => void;
   removeBrick: (id: string) => void;
   resetCombo: () => void;
-  applyHits: (hits: Array<{ brickId: string; damage: number; critical?: boolean }>) => void;
+  applyHits: (
+    hits: Array<{ brickId: string; damage: number; critical?: boolean; ballType?: BallType }>
+  ) => void;
   regenerateBricks: () => void;
 }> = (set, get) => ({
   damageBrick: (id: string, damage: number) => {
     get().applyHits?.([{ brickId: id, damage }]);
+  },
+
+  clickBrick: (id: string) => {
+    const state = get();
+    state.applyHits?.([{ brickId: id, damage: state.clickDamage ?? 1 }]);
   },
 
   removeBrick: (id: string) =>
@@ -153,7 +201,9 @@ export const createHitsSlice: GameStoreSlice<{
       lastHitTime: 0,
     })),
 
-  applyHits: (hits: { brickId: string; damage: number; critical?: boolean }[]) => {
+  applyHits: (
+    hits: { brickId: string; damage: number; critical?: boolean; ballType?: BallType }[]
+  ) => {
     if (!hits || hits.length === 0) return;
 
     set((state) => {
@@ -215,6 +265,11 @@ export const createHitsSlice: GameStoreSlice<{
       const nextWave = state.wave + 1;
       const maxWaveReached = Math.max(state.maxWaveReached, nextWave);
       const waveBonus = Math.floor(20 * nextWave);
+      const previousTypes = state.unlockedBallTypes ?? ['normal'];
+      const unlockedBallTypes = getUnlockedBallTypes(nextWave, previousTypes);
+      const newlyUnlocked = unlockedBallTypes.filter((type) => !previousTypes.includes(type));
+      const autoUpgrade = getPerkLevel(state.prestigePerks, 'autoUpgrade');
+      const ballDamage = state.ballDamage + autoUpgrade;
       const score = state.score + waveBonus;
       const unlockedAchievements = checkAndUnlockAchievements(state, {
         score,
@@ -224,12 +279,23 @@ export const createHitsSlice: GameStoreSlice<{
 
       effectBus.emit({ type: 'wave_clear', amount: nextWave });
 
+      const announcements = [];
+      if (newlyUnlocked.length > 0) {
+        announcements.push(`Unlocked ${newlyUnlocked.join(', ')} ball!`);
+      }
+      if (autoUpgrade > 0) announcements.push(`Autoforge: +${autoUpgrade} damage`);
+
       return {
         bricks: createInitialBricks(nextWave),
         wave: nextWave,
         maxWaveReached,
         score,
         unlockedAchievements,
+        unlockedBallTypes,
+        ballDamage,
+        balls: autoUpgrade > 0 ? updateBallDamages(state.balls, ballDamage) : state.balls,
+        latestAnnouncement:
+          announcements.length > 0 ? announcements.join(' ') : state.latestAnnouncement,
       };
     }),
 });

@@ -2,10 +2,11 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import { Color, Object3D, type InstancedMesh } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { getBrickFromInstance } from '../../engine/picking';
+import { useGameStore } from '../../store/gameStore';
 import type { Brick, BrickType } from '../../store/types';
 import { getDamageColor } from './utils';
 
-export const BRICK_TYPES = ['normal', 'golden', 'armor', 'explosive'] as const;
+export const BRICK_TYPES = ['normal', 'golden', 'armor', 'explosive', 'boss'] as const;
 
 const tempObject = new Object3D();
 const tempColor = new Color();
@@ -15,6 +16,7 @@ const createTypeIndices = (): Record<BrickType, Map<string, number>> => ({
   golden: new Map(),
   armor: new Map(),
   explosive: new Map(),
+  boss: new Map(),
 });
 
 /**
@@ -31,6 +33,7 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     golden: null,
     armor: null,
     explosive: null,
+    boss: null,
   });
   const setMeshRef = useCallback((type: BrickType, mesh: InstancedMesh | null) => {
     meshRefs.current[type] = mesh;
@@ -45,6 +48,7 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     golden: [],
     armor: [],
     explosive: [],
+    boss: [],
   });
 
   const applyInstanceColor = useCallback((index: number, brick: Brick, isHovered: boolean) => {
@@ -178,10 +182,21 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     clearHoveredInstance();
   }, [clearHoveredInstance]);
 
+  const handleClick = useCallback((event: ThreeEvent<MouseEvent>) => {
+    if (event.instanceId === null || event.instanceId === undefined) return;
+
+    const brickType = BRICK_TYPES.find((type) => type === event.object.userData.brickType);
+    if (!brickType) return;
+
+    const brick = getBrickFromInstance(bricksByTypeRef.current[brickType], event.instanceId);
+    if (brick) useGameStore.getState().clickBrick(brick.id);
+  }, []);
+
   return {
     meshRefs,
     setMeshRef,
     handlePointerMove,
     handlePointerOut,
+    handleClick,
   };
 };

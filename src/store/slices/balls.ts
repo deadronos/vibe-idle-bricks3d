@@ -1,5 +1,5 @@
 import type { Vector3Tuple } from 'three';
-import { createInitialBall } from '../createInitials';
+import { createInitialBall, getBallTypeForIndex } from '../createInitials';
 import type { Ball, GameActions, GameEntitiesState, UpgradeState } from '../types';
 import type { GameStoreSlice } from './types';
 
@@ -75,7 +75,8 @@ export const updateBallSpeeds = (balls: Ball[], ballSpeed: number): Ball[] =>
 export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
   spawnBall: () =>
     set((state) => {
-      const newBall = createInitialBall(state.ballSpeed, state.ballDamage);
+      const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length);
+      const newBall = createInitialBall(state.ballSpeed, state.ballDamage, type);
       return {
         balls: [...state.balls, newBall],
         lastBallSpawnTime: Date.now(),
@@ -106,7 +107,8 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
       const SPAWN_INTERVAL_MS = 500;
 
       if (timeSinceLastSpawn >= SPAWN_INTERVAL_MS) {
-        const newBall = createInitialBall(state.ballSpeed, state.ballDamage);
+        const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length);
+        const newBall = createInitialBall(state.ballSpeed, state.ballDamage, type);
         return {
           balls: [...state.balls, newBall],
           ballSpawnQueue: state.ballSpawnQueue - 1,
@@ -120,8 +122,12 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
     set((state) => {
       if (state.ballSpawnQueue <= 0) return state;
 
-      const ballsToSpawn = Array.from({ length: state.ballSpawnQueue }, () =>
-        createInitialBall(state.ballSpeed, state.ballDamage)
+      const ballsToSpawn = Array.from({ length: state.ballSpawnQueue }, (_, i) =>
+        createInitialBall(
+          state.ballSpeed,
+          state.ballDamage,
+          getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i)
+        )
       );
 
       return {

@@ -1,10 +1,13 @@
-import type { Ball } from '../../store/types';
+import { CRIT_MULTIPLIER_PER_LEVEL, SNIPER_CRIT_BONUS } from '../../store/constants';
+import { getPerkLevel, type PrestigePerkLevels } from '../../store/prestigePerks';
+import type { Ball, BallType } from '../../store/types';
 import type { ContactEvent, Vec3 } from '../rapier/types';
 
 export interface HitResult {
   brickId: string;
   damage: number;
   critical?: boolean;
+  ballType?: BallType;
 }
 
 /**
@@ -16,19 +19,32 @@ export interface HitResult {
  *
  * @param {number} baseDamage - The base damage of the ball.
  * @param {number} critChance - The probability of a critical hit (can exceed 1.0).
+ * @param {number} [critMultiplier=1] - Multiplier applied to the critical bonus damage.
  * @returns {number} The calculated damage.
  */
-export function calculateDamage(baseDamage: number, critChance: number): number {
+export function calculateDamage(
+  baseDamage: number,
+  critChance: number,
+  critMultiplier = 1
+): number {
   if (!critChance || critChance <= 0) return baseDamage;
 
   const guaranteedMult = Math.floor(critChance);
   const fractionalChance = critChance % 1;
-  if (fractionalChance === 0) return baseDamage * (1 + guaranteedMult);
+  if (fractionalChance === 0) return baseDamage * (1 + guaranteedMult * critMultiplier);
 
   const bonusMult = Math.random() < fractionalChance ? 1 : 0;
 
-  return baseDamage * (1 + guaranteedMult + bonusMult);
+  return baseDamage * (1 + (guaranteedMult + bonusMult) * critMultiplier);
 }
+
+/** Sniper balls trade raw damage for a higher critical chance. */
+export const getBallCritChance = (critChance: number, ballType: BallType = 'normal'): number =>
+  ballType === 'sniper' ? critChance + SNIPER_CRIT_BONUS : critChance;
+
+/** Overcharge perk scales the bonus portion of critical hits. */
+export const getCritMultiplier = (perks: PrestigePerkLevels | undefined): number =>
+  1 + getPerkLevel(perks, 'critMultiplier') * CRIT_MULTIPLIER_PER_LEVEL;
 
 /**
  * Computes a contact normal based on velocity.

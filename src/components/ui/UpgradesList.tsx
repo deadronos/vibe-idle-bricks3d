@@ -8,16 +8,33 @@ export function UpgradesList() {
   const upgradeBallSpeed = useGameStore((state) => state.upgradeBallSpeed);
   const upgradeBallCount = useGameStore((state) => state.upgradeBallCount);
   const upgradeCritChance = useGameStore((state) => state.upgradeCritChance);
+  const upgradeClickDamage = useGameStore((state) => state.upgradeClickDamage);
 
   const damageCost = useGameStore((state) => state.getBallDamageCost());
   const speedCost = useGameStore((state) => state.getBallSpeedCost());
   const ballCost = useGameStore((state) => state.getBallCountCost());
   const critCost = useGameStore((state) => state.getCritChanceCost());
+  const clickCost = useGameStore((state) => state.getClickDamageCost());
+  const clickDamage = useGameStore((state) => state.clickDamage);
   const critChance = useGameStore((state) => state.critChance);
   const ballSpeed = useGameStore((state) => state.ballSpeed);
 
   return (
     <>
+      <button
+        className="upgrade-button"
+        onClick={upgradeClickDamage}
+        disabled={score < clickCost}
+        aria-label={`Upgrade Tap Damage — costs ${clickCost.toLocaleString()} points`}
+      >
+        <div className="upgrade-info">
+          <span className="upgrade-name">👆 Tap Damage</span>
+          <span className="upgrade-cost">
+            {clickDamage} dmg · {clickCost.toLocaleString()} pts
+          </span>
+        </div>
+      </button>
+
       <button
         className="upgrade-button"
         onClick={upgradeBallDamage}

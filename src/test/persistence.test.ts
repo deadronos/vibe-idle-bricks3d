@@ -20,4 +20,21 @@ describe('persistence slice', () => {
       vi.useRealTimers();
     }
   });
+
+  it('persists click damage, ball types and prestige perks', () => {
+    const options = createPersistOptions(() => ({ getState: () => ({}) as GameState }) as never);
+    const partial = options.partialize!({
+      clickDamage: 8,
+      clickDamageLevel: 4,
+      unlockedBallTypes: ['normal', 'piercing'],
+      prestigePerks: { startingBalls: 2, offlineEfficiency: 0, critMultiplier: 1, autoUpgrade: 0 },
+    } as GameState);
+
+    expect(partial).toMatchObject({
+      clickDamage: 8,
+      clickDamageLevel: 4,
+      unlockedBallTypes: ['normal', 'piercing'],
+      prestigePerks: { startingBalls: 2, critMultiplier: 1 },
+    });
+  });
 });

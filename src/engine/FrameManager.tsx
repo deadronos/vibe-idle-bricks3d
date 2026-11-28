@@ -10,6 +10,8 @@ import {
   calculateDamage,
   createFallbackContactEvent,
   applyFrameHits,
+  getBallCritChance,
+  getCritMultiplier,
   type HitResult,
 } from './physics/utils';
 
@@ -214,18 +216,24 @@ export function FrameManager() {
         // Drain events and forward to the store; also notify behavior hooks.
         const events = w.drainContactEvents();
         if (events.length > 0) {
-          const { critChance } = useGameStore.getState();
+          const { critChance, prestigePerks } = useGameStore.getState();
+          const critMultiplier = getCritMultiplier(prestigePerks);
           const hitsForStore: HitResult[] = [];
 
           for (const e of events) {
             const by = balls.find((x) => x.id === e.ballId);
             const baseDamage = by ? by.damage : 1;
-            const damage = calculateDamage(baseDamage, critChance || 0);
+            const damage = calculateDamage(
+              baseDamage,
+              getBallCritChance(critChance || 0, by?.type),
+              critMultiplier
+            );
 
             hitsForStore.push({
               brickId: e.brickId,
               damage,
               critical: damage > baseDamage,
+              ballType: by?.type,
             });
 
             // Impulse application (Rapier specific)
@@ -292,7 +300,8 @@ export function FrameManager() {
       return;
     }
 
-    const { critChance } = useGameStore.getState();
+    const { critChance, prestigePerks } = useGameStore.getState();
+    const critMultiplier = getCritMultiplier(prestigePerks);
 
     // Helper to process results
     const applySimulationResult = (result: {
@@ -328,11 +337,16 @@ export function FrameManager() {
         }
 
         if (hitBrickId) {
-          const damage = calculateDamage(b.damage, critChance || 0);
+          const damage = calculateDamage(
+            b.damage,
+            getBallCritChance(critChance || 0, b.type),
+            critMultiplier
+          );
           hits.push({
             brickId: hitBrickId,
             damage,
             critical: damage > b.damage,
+            ballType: b.type,
           });
           contactInfos.push(createFallbackContactEvent(b, hitBrickId, nextPosition, b.velocity));
         }
@@ -435,11 +449,16 @@ export function FrameManager() {
       );
 
       if (hitBrickId) {
-        const damage = calculateDamage(ball.damage, critChance || 0);
+        const damage = calculateDamage(
+          ball.damage,
+          getBallCritChance(critChance || 0, ball.type),
+          critMultiplier
+        );
         hits.push({
           brickId: hitBrickId,
           damage,
           critical: damage > ball.damage,
+          ballType: ball.type,
         });
         contactInfos.push(
           createFallbackContactEvent(
