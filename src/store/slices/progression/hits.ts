@@ -16,13 +16,15 @@ export const effects = {
    * @param {Vector3Tuple} position - The position of the hit.
    * @param {string} color - The color of the brick.
    * @param {number} amount - The damage amount.
+   * @param {boolean} critical - Whether the hit was critical.
    */
-  emitBrickHit: (position: Vector3Tuple, color: string, amount: number) => {
+  emitBrickHit: (position: Vector3Tuple, color: string, amount: number, critical = false) => {
     effectBus.emit({
       type: 'brick_hit',
       position,
       color,
       amount,
+      critical,
     });
   },
   /**
@@ -47,7 +49,7 @@ export const effects = {
 const processSingleHit = (
   state: GameState,
   workingBricks: Brick[],
-  hit: { brickId: string; damage: number }
+  hit: { brickId: string; damage: number; critical?: boolean }
 ): { nextBricks: Brick[]; scoreGain: number; bricksDestroyedGain: number } => {
   const brickIndex = workingBricks.findIndex((b) => b.id === hit.brickId);
   if (brickIndex === -1) {
@@ -63,7 +65,7 @@ const processSingleHit = (
 
   const newHealth = brick.health - actualDamage;
 
-  effects.emitBrickHit(brick.position, brick.color, actualDamage);
+  effects.emitBrickHit(brick.position, brick.color, actualDamage, hit.critical);
 
   if (newHealth <= 0) {
     effects.emitBrickDestroy(brick.position, brick.color);
@@ -123,7 +125,7 @@ export const createHitsSlice: GameStoreSlice<{
   damageBrick: (id: string, damage: number) => void;
   removeBrick: (id: string) => void;
   resetCombo: () => void;
-  applyHits: (hits: { brickId: string; damage: number }[]) => void;
+  applyHits: (hits: Array<{ brickId: string; damage: number; critical?: boolean }>) => void;
   regenerateBricks: () => void;
 }> = (set, get) => ({
   damageBrick: (id: string, damage: number) => {

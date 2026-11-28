@@ -4,6 +4,7 @@ import type { ContactEvent, Vec3 } from '../rapier/types';
 export interface HitResult {
   brickId: string;
   damage: number;
+  critical?: boolean;
 }
 
 /**
