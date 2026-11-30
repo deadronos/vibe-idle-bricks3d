@@ -27,11 +27,13 @@ export async function initRapier(): Promise<RapierModule> {
     const mod = await import('@dimforge/rapier3d-compat');
 
     // The compat entry sometimes exports an initializer function
+    const moduleShape = mod as { default?: unknown; init?: unknown };
     const initializer: unknown =
       typeof mod === 'function'
         ? mod
-        : ((mod as { default?: unknown; init?: unknown }).default ??
-          (mod as { default?: unknown; init?: unknown }).init);
+        : typeof moduleShape.default === 'function'
+          ? moduleShape.default
+          : moduleShape.init;
 
     // Log which shape was imported so consumers can observe WASM vs fallback behavior
     try {

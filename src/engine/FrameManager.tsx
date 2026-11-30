@@ -58,6 +58,10 @@ export function FrameManager() {
   }, [teardownRapier, useRapierPhysics]);
 
   useEffect(() => {
+    if (isPaused) rapierWorldRef.current?.resetAccumulator?.();
+  }, [isPaused]);
+
+  useEffect(() => {
     // Lazy-load the multithread runtime once on mount
     import('./multithread/runtime')
       .then((m) => {

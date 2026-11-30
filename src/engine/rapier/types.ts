@@ -42,6 +42,7 @@ export type RapierWorldRuntime = {
   createRigidBody: (desc: unknown) => unknown;
   createCollider: (colliderDesc: unknown, parent?: unknown) => unknown;
   removeRigidBody?: (obj: unknown) => void;
+  timestep?: number;
   step?: () => void;
   free?: () => void;
 };
@@ -107,6 +108,8 @@ export interface RapierWorld {
   removeBrick: (id: string) => void;
   /** Advances the simulation by one step. */
   step: (dt?: number) => void;
+  /** Discards any fractional time accumulated by the fixed-step adapter. */
+  resetAccumulator?: () => void;
   /** Retrieves and clears accumulated contact events. */
   drainContactEvents: () => ContactEvent[];
   /** Retrieves the current state of all balls. */
