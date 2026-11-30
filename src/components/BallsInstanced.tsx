@@ -17,8 +17,6 @@ interface BallsInstancedProps {
   maxInstances?: number;
   /** Ball entities used for per-instance colors. */
   balls?: BallType[];
-  /** Radius of the balls. Defaults to 0.25. */
-  radius?: number;
   /** Number of segments for the sphere geometry. Defaults based on quality settings. */
   geometrySegments?: number;
 }
@@ -34,7 +32,6 @@ export function BallsInstanced({
   world,
   maxInstances = 128,
   balls = [],
-  radius = 0.25,
   geometrySegments,
 }: BallsInstancedProps) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -71,7 +68,7 @@ export function BallsInstanced({
       tmpMat.identity();
       tmpMat.setPosition(s.position[0], s.position[1], s.position[2]);
       // simple uniform scale from radius - reuse tmpScale to avoid allocations
-      tmpMat.scale(tmpScale.set(radius, radius, radius));
+      tmpMat.scale(tmpScale.set(s.radius, s.radius, s.radius));
 
       meshRef.current.setMatrixAt(i, tmpMat);
 

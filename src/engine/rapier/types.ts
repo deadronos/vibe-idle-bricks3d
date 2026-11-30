@@ -30,6 +30,7 @@ export interface BallState {
   id: string;
   position: Vec3;
   velocity: Vec3;
+  radius: number;
   rotation?: Quat;
   angularVelocity?: Vec3;
 }

@@ -1,6 +1,8 @@
 import type { BallState, ContactEvent, RapierBody, Vec3 } from './types';
 import { readTranslation } from './runtime-probes';
 
+const CONTACT_EPSILON = 0.0001;
+
 /**
  * Detects overlaps between balls and bricks using AABB intersection.
  * Used as a fallback when the physics engine doesn't report contacts directly.
@@ -47,8 +49,7 @@ export function detectOverlaps(
 
       const distance = Math.sqrt(distX * distX + distY * distY + distZ * distZ);
 
-      // A tiny epsilon to be forgiving of numeric differences
-      if (distance <= 0.5001) {
+      if (distance <= ball.radius + CONTACT_EPSILON) {
         // Contact point on brick in world coordinates
         const contactPoint: Vec3 = [bx + cx, by + cy, bz + cz];
 

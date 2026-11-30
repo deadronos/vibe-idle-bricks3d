@@ -214,6 +214,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: keep `src/test/BallsInstanced.test.tsx` covering the geometry/matrix scale combination and ID-based color assignment when changing instanced ball rendering.
 
+## 2026-11-30 — Rapier visual and contact radii
+
+- Symptom: Rapier fallback overlap detection used a fixed `0.5` contact radius, while instanced rendering applied one shared radius to every ball state.
+- Fix: retain each ball's collider radius in the body manager, emit it with `BallState`, compare AABB distance against that radius, and scale each unit-sphere instance from its corresponding state while keeping colors keyed by ball ID.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: radius threshold tests cover `0.1`, `0.25`, `0.5`, and `1.0`, and instancing tests cover mixed state radii without changing arena boundaries or instance capacity.
+
 ## 2026-11-28 — prestige reset and Wave 5 gate
 
 - Symptom: `performPrestige` rebuilt default state without restoring unlocked achievements or settings, and the reward formula allowed prestige before the UI's stated Wave 5 requirement.
