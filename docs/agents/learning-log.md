@@ -40,6 +40,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: keep persistence regressions focused on real Zustand rehydrate calls so omitted legacy fields and malformed storage error paths cannot be hidden by direct helper tests.
 
+## 2026-11-30 — comprehensive persisted default detection
+
+- Symptom: Meta snapshot fallback could treat saves with only prestige, settings, click damage, or other persisted progression fields as default and replace them with an older snapshot.
+- Fix: compare every meaningful persisted field, including nested settings and prestige perks, against current defaults while treating valid save timestamps as non-progress metadata and allowing omitted legacy fields to retain their defaults.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: when adding a persisted field, add it to default detection and its focused persistence tests in the same change.
+
 ## 2026-11-30 — evidence-based improvement audit
 
 - Symptom: The previous roadmap ended with completed work while untracked review findings remained around persistence recovery, pause semantics, Rapier parity, progression, accessibility, rendering budgets, and cross-system tests.
