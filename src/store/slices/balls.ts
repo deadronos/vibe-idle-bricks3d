@@ -1,5 +1,6 @@
 import type { Vector3Tuple } from 'three';
 import { createInitialBall, getBallTypeForIndex } from '../createInitials';
+import { MAX_BALL_COUNT } from '../constants';
 import type { Ball, GameActions, GameEntitiesState, UpgradeState } from '../types';
 import type { GameStoreSlice } from './types';
 
@@ -75,6 +76,8 @@ export const updateBallSpeeds = (balls: Ball[], ballSpeed: number): Ball[] =>
 export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
   spawnBall: () =>
     set((state) => {
+      if (state.balls.length >= MAX_BALL_COUNT) return state;
+
       const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length);
       const newBall = createInitialBall(state.ballSpeed, state.ballDamage, type);
       return {
@@ -95,12 +98,24 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
       balls: state.balls.map((ball) => (ball.id === id ? { ...ball, velocity } : ball)),
     })),
   queueBallSpawns: (count) =>
-    set((state) => ({
-      ballSpawnQueue: state.ballSpawnQueue + count,
-    })),
+    set((state) => {
+      const availableCapacity = Math.max(0, MAX_BALL_COUNT - state.balls.length);
+      const queued = Number.isFinite(state.ballSpawnQueue)
+        ? Math.max(0, Math.floor(state.ballSpawnQueue))
+        : 0;
+      const requested = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+      return {
+        ballSpawnQueue: Math.min(availableCapacity, queued + requested),
+      };
+    }),
   tryProcessBallSpawnQueue: () =>
     set((state) => {
       if (state.ballSpawnQueue <= 0) return state;
+      if (state.balls.length >= MAX_BALL_COUNT) {
+        return {
+          ballSpawnQueue: 0,
+        };
+      }
 
       const now = Date.now();
       const timeSinceLastSpawn = now - state.lastBallSpawnTime;
@@ -122,7 +137,11 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
     set((state) => {
       if (state.ballSpawnQueue <= 0) return state;
 
-      const ballsToSpawn = Array.from({ length: state.ballSpawnQueue }, (_, i) =>
+      const count = Math.min(
+        state.ballSpawnQueue,
+        Math.max(0, MAX_BALL_COUNT - state.balls.length)
+      );
+      const ballsToSpawn = Array.from({ length: count }, (_, i) =>
         createInitialBall(
           state.ballSpeed,
           state.ballDamage,

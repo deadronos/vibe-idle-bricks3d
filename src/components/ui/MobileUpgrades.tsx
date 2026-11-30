@@ -14,6 +14,7 @@ import type { BuyMultiplier } from '../../store/types';
 export function MobileUpgrades() {
   const score = useGameStore((state) => state.score);
   const ballCount = useGameStore((state) => state.ballCount);
+  const reservedBallCount = useGameStore((state) => state.balls.length + state.ballSpawnQueue);
   const ballSpeed = useGameStore((state) => state.ballSpeed);
   const vibeCrystals = useGameStore((state) => state.vibeCrystals);
   const buyMultiplier = useGameStore((state) => state.buyMultiplier || 1);
@@ -117,7 +118,9 @@ export function MobileUpgrades() {
         <button
           className="upgrade-button quick-upgrade"
           onClick={() => upgradeBallCount()}
-          disabled={score < ballCost || ballCount >= MAX_BALL_COUNT}
+          disabled={
+            score < ballCost || ballCount >= MAX_BALL_COUNT || reservedBallCount >= MAX_BALL_COUNT
+          }
           aria-label={`Add Ball — costs ${ballCost.toLocaleString()} points`}
         >
           🔮

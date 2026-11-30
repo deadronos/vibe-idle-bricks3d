@@ -5,6 +5,7 @@ import type { RapierWorld, BallState } from '../engine/rapier/rapierWorld';
 import type { Ball as BallType } from '../store/types';
 import { getWorld as getRapierWorld } from '../engine/rapier/rapierRuntime';
 import { useGameStore } from '../store/gameStore';
+import { MAX_BALL_COUNT } from '../store/constants';
 import { getRenderingOptions } from './GameScene/utils';
 
 /**
@@ -13,7 +14,7 @@ import { getRenderingOptions } from './GameScene/utils';
 interface BallsInstancedProps {
   /** Optional physics world instance. Defaults to global runtime. */
   world?: RapierWorld | null;
-  /** Maximum number of balls to support. Defaults to 128. */
+  /** Requested instance capacity. The shared ball cap is always reserved. */
   maxInstances?: number;
   /** Ball entities used for per-instance colors. */
   balls?: BallType[];
@@ -42,6 +43,7 @@ export function BallsInstanced({
   const ballColors = useMemo(() => new Map(balls.map((ball) => [ball.id, ball.color])), [balls]);
   const settings = useGameStore((state) => state.settings);
   const { computedQuality } = useMemo(() => getRenderingOptions(settings), [settings]);
+  const instanceCapacity = Math.max(maxInstances, MAX_BALL_COUNT);
   const segments =
     geometrySegments ?? (computedQuality === 'high' ? 16 : computedQuality === 'medium' ? 8 : 6);
 
@@ -52,8 +54,8 @@ export function BallsInstanced({
 
     const states: BallState[] = w.getBallStates();
 
-    // Clamp to maxInstances
-    const count = Math.min(states.length, maxInstances);
+    // The physics/store cap guarantees every valid state fits in the instance capacity.
+    const count = Math.min(states.length, instanceCapacity);
 
     // Update the instance count if it changed
     if (meshRef.current.count !== count) {
@@ -93,7 +95,7 @@ export function BallsInstanced({
       args={[
         undefined as unknown as THREE.BufferGeometry,
         undefined as unknown as THREE.Material,
-        maxInstances,
+        instanceCapacity,
       ]}
       castShadow={computedQuality !== 'low'}
       frustumCulled={false}

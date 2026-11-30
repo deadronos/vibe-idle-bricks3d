@@ -1,5 +1,5 @@
 import { BRICK_HALF_SIZE } from '../collision/constants';
-import { ARENA_SIZE } from '../../store/constants';
+import { ARENA_SIZE, MAX_BALL_COUNT } from '../../store/constants';
 import type { Ball, Brick } from '../../store/types';
 import type { RapierModule, RapierWorldRuntime, RapierBody, BallState, Vec3 } from './types';
 import {
@@ -94,6 +94,8 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
       }
       return;
     }
+    if (ballBodies.size >= MAX_BALL_COUNT) return;
+
     const descBuilder = rapier.RigidBodyDesc!.dynamic();
     descBuilder.setTranslation(b.position[0], b.position[1], b.position[2]);
     if (typeof descBuilder.setLinvel === 'function') {

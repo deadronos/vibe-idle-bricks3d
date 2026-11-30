@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { BallState, RapierWorld } from '../engine/rapier/rapierWorld';
 import type { Ball } from '../store/types';
 import { BallsInstanced } from '../components/BallsInstanced';
+import { MAX_BALL_COUNT } from '../store/constants';
 
 const frame = vi.hoisted(() => ({
   current: undefined as (() => void) | undefined,
@@ -31,10 +32,11 @@ vi.mock('../store/gameStore', () => ({
     selector({ settings: { graphicsQuality: 'medium' } }),
 }));
 
-const states: BallState[] = [
+const initialStates: BallState[] = [
   { id: 'blue', position: [4, 5, 6], velocity: [0, 0, 0], radius: 0.1 },
   { id: 'red', position: [1, 2, 3], velocity: [0, 0, 0], radius: 1 },
 ];
+const states = [...initialStates];
 
 const balls: Ball[] = [
   {
@@ -57,8 +59,8 @@ const balls: Ball[] = [
 
 const world = { getBallStates: () => states } as unknown as RapierWorld;
 
-function renderBalls() {
-  const element = BallsInstanced({ world, balls, geometrySegments: 12 });
+function renderBalls(maxInstances?: number) {
+  const element = BallsInstanced({ world, balls, geometrySegments: 12, maxInstances });
   expect(frame.current).toBeTypeOf('function');
   frame.current!();
   return element;
@@ -67,7 +69,12 @@ function renderBalls() {
 describe('BallsInstanced', () => {
   beforeEach(() => {
     frame.current = undefined;
-    mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), 4);
+    states.splice(0, states.length, ...initialStates);
+    mesh = new THREE.InstancedMesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshStandardMaterial(),
+      MAX_BALL_COUNT
+    );
   });
 
   afterEach(() => {
@@ -112,5 +119,40 @@ describe('BallsInstanced', () => {
     expect(color.getHexString()).toBe('00ff00');
     mesh.getColorAt(1, color);
     expect(color.getHexString()).toBe('ff0000');
+  });
+
+  it.each([0, 1, MAX_BALL_COUNT])(
+    'sets mesh.count to every active state for a mixed count of %i',
+    (activeCount) => {
+      states.splice(
+        0,
+        states.length,
+        ...Array.from({ length: activeCount }, (_, index) => ({
+          id: `active-${index}`,
+          position: [index, 0, 0] as [number, number, number],
+          velocity: [0, 0, 0] as [number, number, number],
+          radius: index === 0 ? 0.1 : 0.25,
+        }))
+      );
+
+      renderBalls();
+
+      expect(mesh.count).toBe(activeCount);
+      expect(states).toHaveLength(activeCount);
+    }
+  );
+
+  it('reserves the shared cap even when a caller requests fewer instances', () => {
+    states.splice(0, states.length, {
+      id: 'only-active',
+      position: [0, 0, 0],
+      velocity: [0, 0, 0],
+      radius: 0.25,
+    });
+
+    const element = renderBalls(1);
+
+    expect(element.props.args[2]).toBe(MAX_BALL_COUNT);
+    expect(mesh.count).toBe(1);
   });
 });
