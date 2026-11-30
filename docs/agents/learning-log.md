@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-30 — recover corrupt primary persistence
+
+- Symptom: A malformed primary save prevented the valid `:meta` snapshot from being parsed, so Zustand received corrupt JSON during rehydration.
+- Fix: Parse the primary and meta snapshots independently, recover valid meta data when the primary is missing or malformed, and return no snapshot when both are unusable.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Keep focused storage tests for corrupt primary, missing primary, corrupt both, and valid-primary precedence without changing rehydration or `isDefaultPersisted` policy.
+
 ## 2026-11-30 — evidence-based improvement audit
 
 - Symptom: The previous roadmap ended with completed work while untracked review findings remained around persistence recovery, pause semantics, Rapier parity, progression, accessibility, rendering budgets, and cross-system tests.

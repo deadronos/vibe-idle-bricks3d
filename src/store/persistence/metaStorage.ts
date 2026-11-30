@@ -2,6 +2,16 @@ import { createJSONStorage } from 'zustand/middleware';
 import { STORAGE_KEY } from '../constants';
 import { isDefaultPersisted } from './validators';
 
+const parseSnapshot = (snapshot: string | null) => {
+  if (snapshot === null) return undefined;
+
+  try {
+    return JSON.parse(snapshot);
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Checks if there is existing saved game data in local storage.
  *
@@ -32,25 +42,28 @@ export const createMetaStorage = <T>() =>
     getItem: (name) => {
       const raw = localStorage.getItem(name);
       const meta = localStorage.getItem(name + ':meta');
+      const parsedRaw = parseSnapshot(raw);
 
       // If we have a meta snapshot (meaningful progress) and the primary
       // snapshot is missing or default (e.g. due to test reset), prefer meta.
-      if (meta) {
-        try {
-          const parsedRaw = raw ? JSON.parse(raw) : null;
-          const parsedMeta = JSON.parse(meta);
+      if (parsedRaw !== undefined) {
+        if (!meta) return raw;
 
+        const parsedMeta = parseSnapshot(meta);
+
+        if (parsedMeta !== undefined) {
           const rawState = parsedRaw?.state ?? parsedRaw;
           const metaState = parsedMeta?.state ?? parsedMeta;
 
           if (isDefaultPersisted(rawState) && !isDefaultPersisted(metaState)) {
             return meta;
           }
-        } catch {
-          // Ignore parse errors
         }
+
+        return raw;
       }
-      return raw;
+
+      return parseSnapshot(meta) !== undefined ? meta : null;
     },
     setItem: (name, value) => {
       localStorage.setItem(name, value);
