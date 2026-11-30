@@ -4,8 +4,47 @@ import {
   DEFAULT_BALL_COUNT,
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
+  DEFAULT_CLICK_DAMAGE,
   DEFAULT_WAVE,
 } from '../../store/constants';
+import type { GameState } from '../../store/types';
+
+const createDefaultPersistedState = (): Partial<GameState> => ({
+  score: 0,
+  bricksDestroyed: 0,
+  wave: DEFAULT_WAVE,
+  maxWaveReached: DEFAULT_WAVE,
+  ballDamage: DEFAULT_BALL_DAMAGE,
+  ballDamageLevel: 1,
+  ballSpeed: DEFAULT_BALL_SPEED,
+  ballCount: DEFAULT_BALL_COUNT,
+  critChance: 0,
+  clickDamage: DEFAULT_CLICK_DAMAGE,
+  clickDamageLevel: 1,
+  unlockedBallTypes: ['normal'],
+  prestigePerks: {
+    startingBalls: 0,
+    offlineEfficiency: 0,
+    critMultiplier: 0,
+    autoUpgrade: 0,
+  },
+  unlockedAchievements: [],
+  settings: {
+    enableBloom: true,
+    enableShadows: true,
+    enableSound: true,
+    enableParticles: true,
+    enableFullRigidPhysics: true,
+    graphicsQuality: 'auto',
+    compactHudEnabled: false,
+    enableSABPhysics: false,
+    debugMode: false,
+  },
+  vibeCrystals: 0,
+  prestigeLevel: 0,
+  prestigeMultiplier: 1,
+  lastSaveTime: 1,
+});
 
 describe('validators', () => {
   describe('clampNumber', () => {
@@ -36,34 +75,91 @@ describe('validators', () => {
     });
 
     it('should return true for default state', () => {
-      const defaultState = {
-        score: 0,
-        bricksDestroyed: 0,
-        wave: DEFAULT_WAVE,
-        maxWaveReached: DEFAULT_WAVE,
-        ballDamage: DEFAULT_BALL_DAMAGE,
-        ballSpeed: DEFAULT_BALL_SPEED,
-        ballCount: DEFAULT_BALL_COUNT,
-        unlockedAchievements: [],
-      };
-      expect(isDefaultPersisted(defaultState)).toBe(true);
+      expect(isDefaultPersisted(createDefaultPersistedState())).toBe(true);
     });
 
-    it('should return false if any value is non-default', () => {
-      const base = {
-        score: 0,
-        bricksDestroyed: 0,
-        wave: DEFAULT_WAVE,
-        maxWaveReached: DEFAULT_WAVE,
-        ballDamage: DEFAULT_BALL_DAMAGE,
-        ballSpeed: DEFAULT_BALL_SPEED,
-        ballCount: DEFAULT_BALL_COUNT,
-        unlockedAchievements: [],
-      };
+    it.each([
+      ['score', 1],
+      ['bricksDestroyed', 1],
+      ['wave', 2],
+      ['maxWaveReached', 2],
+      ['ballDamage', 2],
+      ['ballDamageLevel', 2],
+      ['ballSpeed', 0.2],
+      ['ballCount', 2],
+      ['critChance', 0.1],
+      ['clickDamage', 2],
+      ['clickDamageLevel', 2],
+      ['unlockedBallTypes', ['normal', 'piercing']],
+      ['unlockedAchievements', ['score-1k']],
+    ] as const)('should detect progression-only %s progress', (field, value) => {
+      expect(
+        isDefaultPersisted({
+          ...createDefaultPersistedState(),
+          [field]: value,
+        })
+      ).toBe(false);
+    });
 
-      expect(isDefaultPersisted({ ...base, score: 10 })).toBe(false);
-      expect(isDefaultPersisted({ ...base, wave: 2 })).toBe(false);
-      expect(isDefaultPersisted({ ...base, unlockedAchievements: ['test'] })).toBe(false);
+    it.each([
+      ['enableBloom', false],
+      ['enableShadows', false],
+      ['enableSound', false],
+      ['enableParticles', false],
+      ['enableFullRigidPhysics', false],
+      ['graphicsQuality', 'high'],
+      ['compactHudEnabled', true],
+      ['enableSABPhysics', true],
+      ['debugMode', true],
+    ] as const)('should detect settings-only %s progress', (field, value) => {
+      const state = createDefaultPersistedState();
+      expect(
+        isDefaultPersisted({
+          ...state,
+          settings: {
+            ...state.settings!,
+            [field]: value,
+          },
+        })
+      ).toBe(false);
+    });
+
+    it.each([
+      ['vibeCrystals', 1],
+      ['prestigeLevel', 1],
+      ['prestigeMultiplier', 1.25],
+    ] as const)('should detect prestige-only %s progress', (field, value) => {
+      expect(
+        isDefaultPersisted({
+          ...createDefaultPersistedState(),
+          [field]: value,
+        })
+      ).toBe(false);
+    });
+
+    it.each(['startingBalls', 'offlineEfficiency', 'critMultiplier', 'autoUpgrade'] as const)(
+      'should detect prestige-only %s perk progress',
+      (perk) => {
+        const state = createDefaultPersistedState();
+        expect(
+          isDefaultPersisted({
+            ...state,
+            prestigePerks: {
+              ...state.prestigePerks!,
+              [perk]: 1,
+            },
+          })
+        ).toBe(false);
+      }
+    );
+
+    it('should ignore timestamp-only changes in a fully default save', () => {
+      expect(
+        isDefaultPersisted({
+          ...createDefaultPersistedState(),
+          lastSaveTime: Date.now(),
+        })
+      ).toBe(true);
     });
   });
 });

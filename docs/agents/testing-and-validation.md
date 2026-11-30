@@ -22,3 +22,5 @@ Before editing, run lint, typecheck, and the full suite for a baseline. After ed
 - When verifying an actual browser interaction, use the available browser tooling. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for Rapier smoke coverage and its limits.
 
 Add focused tests for new gameplay, store, physics, and collision behavior, and for regressions. Assert observable behavior and isolate store or runtime state between tests.
+
+When adding or changing a persisted field, update `isDefaultPersisted` coverage so settings-only, progression-only, prestige-only, and fully default saves remain distinguishable.
