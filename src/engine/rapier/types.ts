@@ -42,6 +42,7 @@ export type RapierWorldRuntime = {
   createRigidBody: (desc: unknown) => unknown;
   createCollider: (colliderDesc: unknown, parent?: unknown) => unknown;
   removeRigidBody?: (obj: unknown) => void;
+  removeCollider?: (collider: unknown, wakeUp: boolean) => void;
   timestep?: number;
   step?: () => void;
   free?: () => void;
@@ -77,6 +78,7 @@ export type RigidBodyDescBuilder = {
 export type ColliderDescBuilder = {
   setRestitution: (n: number) => ColliderDescBuilder;
   setFriction: (n: number) => ColliderDescBuilder;
+  setTranslation: (x: number, y: number, z: number) => ColliderDescBuilder;
 };
 
 /**

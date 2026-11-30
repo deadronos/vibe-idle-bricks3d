@@ -140,6 +140,9 @@ function createTransientRapierModule() {
   }
 
   const colliderBuilder = () => ({
+    setTranslation() {
+      return this;
+    },
     setRestitution() {
       return this;
     },

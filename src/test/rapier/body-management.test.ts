@@ -25,10 +25,12 @@ describe('body-management', () => {
       },
       ColliderDesc: {
         ball: vi.fn().mockReturnValue({
+          setTranslation: vi.fn().mockReturnThis(),
           setRestitution: vi.fn().mockReturnThis(),
           setFriction: vi.fn().mockReturnThis(),
         }),
         cuboid: vi.fn().mockReturnValue({
+          setTranslation: vi.fn().mockReturnThis(),
           setRestitution: vi.fn().mockReturnThis(),
           setFriction: vi.fn().mockReturnThis(),
         }),

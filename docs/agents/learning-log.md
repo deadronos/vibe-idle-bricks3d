@@ -47,6 +47,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: Keep end-to-end damage equivalence at 30/60/120 Hz and verify PoC contact events survive into brick damage, not only into body-state observations.
 
+## 2026-11-30 — contain Rapier balls inside the arena
+
+- Symptom: Rapier worlds had ball and brick bodies but no arena colliders, allowing dynamic bodies to leave the playable volume; compat colliders attached by numeric parent handle could also be created without a rigid-body parent.
+- Fix: Register six elastic static cuboid planes for world lifetime, remove them during teardown, keep their handles out of the entity contact map, and attach dynamic/fixed colliders through body objects with handle fallback for older runtimes.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Keep deterministic six-direction reflection tests at 30/60/120 Hz and assert that wall contacts never enter ball-brick damage processing.
+
 ## 2026-11-30 — recover corrupt primary persistence
 
 - Symptom: A malformed primary save prevented the valid `:meta` snapshot from being parsed, so Zustand received corrupt JSON during rehydration.
