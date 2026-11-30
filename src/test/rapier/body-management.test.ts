@@ -84,5 +84,6 @@ describe('body-management', () => {
     expect(states).toHaveLength(1);
     expect(states[0].position).toEqual([1, 2, 3]);
     expect(states[0].velocity).toEqual([4, 5, 6]);
+    expect(states[0].radius).toBe(1);
   });
 });

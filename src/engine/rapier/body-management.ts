@@ -25,6 +25,7 @@ const BOUNDARY_HALF_THICKNESS = 0.25;
 export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRuntime) {
   const boundaryColliders: unknown[] = [];
   const ballBodies = new Map<string, RapierBody | undefined>();
+  const ballRadii = new Map<string, number>();
   const brickBodies = new Map<
     string,
     { body: RapierBody | undefined; size: { x: number; y: number; z: number } }
@@ -131,6 +132,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     }
 
     ballBodies.set(b.id, body);
+    ballRadii.set(b.id, b.radius);
   }
 
   /**
@@ -166,6 +168,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
       if (info.type === 'ball' && info.id === id) handleToEntity.delete(h);
     }
     ballBodies.delete(id);
+    ballRadii.delete(id);
   }
 
   /**
@@ -277,6 +280,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
             id,
             position: [0, 0, 0],
             velocity: [0, 0, 0],
+            radius: ballRadii.get(id) ?? 0.25,
             rotation: [0, 0, 0, 1],
             angularVelocity: [0, 0, 0],
           });
@@ -292,6 +296,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
           id,
           position: pos,
           velocity: vel,
+          radius: ballRadii.get(id) ?? 0.25,
           rotation: rot,
           angularVelocity: ang,
         });
@@ -301,6 +306,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
           id,
           position: [0, 0, 0],
           velocity: [0, 0, 0],
+          radius: ballRadii.get(id) ?? 0.25,
           rotation: [0, 0, 0, 1],
           angularVelocity: [0, 0, 0],
         });
@@ -349,6 +355,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     }
     boundaryColliders.length = 0;
     ballBodies.clear();
+    ballRadii.clear();
     brickBodies.clear();
     handleToEntity.clear();
   }

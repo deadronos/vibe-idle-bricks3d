@@ -32,8 +32,8 @@ vi.mock('../store/gameStore', () => ({
 }));
 
 const states: BallState[] = [
-  { id: 'blue', position: [4, 5, 6], velocity: [0, 0, 0] },
-  { id: 'red', position: [1, 2, 3], velocity: [0, 0, 0] },
+  { id: 'blue', position: [4, 5, 6], velocity: [0, 0, 0], radius: 0.1 },
+  { id: 'red', position: [1, 2, 3], velocity: [0, 0, 0], radius: 1 },
 ];
 
 const balls: Ball[] = [
@@ -41,7 +41,7 @@ const balls: Ball[] = [
     id: 'red',
     position: [1, 2, 3],
     velocity: [0, 0, 0],
-    radius: 0.4,
+    radius: 0.25,
     damage: 1,
     color: '#ff0000',
   },
@@ -49,7 +49,7 @@ const balls: Ball[] = [
     id: 'blue',
     position: [4, 5, 6],
     velocity: [0, 0, 0],
-    radius: 0.4,
+    radius: 0.5,
     damage: 1,
     color: '#00ff00',
   },
@@ -58,7 +58,7 @@ const balls: Ball[] = [
 const world = { getBallStates: () => states } as unknown as RapierWorld;
 
 function renderBalls() {
-  const element = BallsInstanced({ world, balls, radius: 0.4, geometrySegments: 12 });
+  const element = BallsInstanced({ world, balls, geometrySegments: 12 });
   expect(frame.current).toBeTypeOf('function');
   frame.current!();
   return element;
@@ -74,7 +74,7 @@ describe('BallsInstanced', () => {
     mesh.dispose();
   });
 
-  it('uses a unit sphere and scales each instance to the requested radius', () => {
+  it('uses a unit sphere and scales each instance to its corresponding state radius', () => {
     const element = renderBalls();
     const geometry = element.props.children[0] as ReactElement<{
       args: [number, number, number];
@@ -82,14 +82,16 @@ describe('BallsInstanced', () => {
 
     expect(geometry.props.args).toEqual([1, 12, 12]);
 
-    const matrix = new THREE.Matrix4();
-    mesh.getMatrixAt(0, matrix);
-    const scale = new THREE.Vector3();
-    matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+    for (const [index, radius] of [0.1, 1].entries()) {
+      const matrix = new THREE.Matrix4();
+      mesh.getMatrixAt(index, matrix);
+      const scale = new THREE.Vector3();
+      matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
 
-    expect(scale.x).toBeCloseTo(0.4);
-    expect(scale.y).toBeCloseTo(0.4);
-    expect(scale.z).toBeCloseTo(0.4);
+      expect(scale.x).toBeCloseTo(radius);
+      expect(scale.y).toBeCloseTo(radius);
+      expect(scale.z).toBeCloseTo(radius);
+    }
   });
 
   it('applies each ball color to its instance by ball id without vertexColors', () => {
