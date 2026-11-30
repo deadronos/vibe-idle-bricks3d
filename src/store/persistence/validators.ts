@@ -39,7 +39,7 @@ const isDefaultRecord = (value: unknown, defaultValue: Readonly<object>): boolea
   const record = value as Record<string, unknown>;
   const defaultRecord = defaultValue as Readonly<Record<string, unknown>>;
   return (
-    Object.keys(record).every((key) => key in defaultRecord) &&
+    Object.keys(record).every((key) => Object.hasOwn(defaultRecord, key)) &&
     Object.entries(defaultRecord).every(([key, item]) => isDefaultValue(record[key], item))
   );
 };
