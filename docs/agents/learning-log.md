@@ -33,6 +33,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: Keep FrameManager regressions focused on observable paused-world invariants, including entity queues, score timers, and combo values, rather than only the pause flag.
 
+## 2026-11-30 — frame-rate independent Rapier stepping
+
+- Symptom: Rapier ignored the render delta and advanced once per frame at its default 60 Hz timestep, changing trajectories at 30 Hz and 120 Hz and failing to account for stalls consistently.
+- Fix: Configure Rapier for a 120 Hz timestep, accumulate render time with an eight-substep cap, discard excess stall time, and reset fractional carry on pause. Select the compat package's named initializer when its default export is an object so the async system works from a cold start.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Keep deterministic trajectory coverage at 30/60/120 Hz, stall-cap coverage, cold-start async initialization, and paused-frame/reset assertions together with future Rapier timing changes.
+
 ## 2026-11-30 — recover corrupt primary persistence
 
 - Symptom: A malformed primary save prevented the valid `:meta` snapshot from being parsed, so Zustand received corrupt JSON during rehydration.

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     addBrick: vi.fn(),
     removeBrick: vi.fn(),
     step: vi.fn(),
+    resetAccumulator: vi.fn(),
     drainContactEvents: vi.fn(() => []),
     getBallStates: vi.fn(() => []),
     applyImpulseToBall: vi.fn(),
@@ -165,5 +166,30 @@ describe('FrameManager Rapier lifecycle', () => {
     await stepFrame();
     await waitFor(() => expect(mocks.world.addBrick).toHaveBeenCalledOnce());
     expect(mocks.init).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not step Rapier while paused and discards fractional accumulated time', async () => {
+    resetToKnownState({
+      balls: [makeBall('ball-1')],
+      bricks: [makeBrick('brick-1')],
+      useRapierPhysics: true,
+      rapierActive: false,
+      isPaused: false,
+    });
+    render(<FrameManager />);
+
+    await stepFrame();
+    await waitFor(() => expect(mocks.world.addBall).toHaveBeenCalledOnce());
+    await stepFrame();
+    await waitFor(() => expect(mocks.world.step).toHaveBeenCalledOnce());
+    mocks.world.resetAccumulator.mockClear();
+    mocks.world.step.mockClear();
+
+    act(() => useGameStore.setState({ isPaused: true }));
+    await stepFrame();
+    await stepFrame();
+
+    expect(mocks.world.resetAccumulator).toHaveBeenCalledOnce();
+    expect(mocks.world.step).not.toHaveBeenCalled();
   });
 });

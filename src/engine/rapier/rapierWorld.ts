@@ -12,6 +12,11 @@ import type {
 
 export type { RapierModule, RapierWorld, ContactEvent, BallState, Vec3 };
 
+export const RAPIER_FIXED_TIMESTEP = 1 / 120;
+export const RAPIER_MAX_SUBSTEPS = 8;
+
+const ACCUMULATOR_EPSILON = 1e-10;
+
 /**
  * Creates a new Rapier physics world.
  *
@@ -38,14 +43,31 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
 
   if (!world) throw new Error('Failed to initialize Rapier world');
   const runtime = world as RapierWorldRuntime;
+  runtime.timestep = RAPIER_FIXED_TIMESTEP;
+  let accumulator = 0;
 
   const bodyManager = createBodyManager(rapier, runtime);
 
-  function step(_dt?: number) {
-    // Most compat builds expose a simple step() helper; call without args.
-    // We deliberately ignore _dt here — tests will step the world repeatedly to emulate fixed-step integration.
-    void _dt;
-    if (typeof runtime.step === 'function') runtime.step();
+  function resetAccumulator() {
+    accumulator = 0;
+  }
+
+  function step(dt = RAPIER_FIXED_TIMESTEP) {
+    if (!Number.isFinite(dt) || dt <= 0 || typeof runtime.step !== 'function') return;
+
+    accumulator += Math.min(dt, RAPIER_FIXED_TIMESTEP * RAPIER_MAX_SUBSTEPS);
+
+    let substeps = 0;
+    while (
+      accumulator + ACCUMULATOR_EPSILON >= RAPIER_FIXED_TIMESTEP &&
+      substeps < RAPIER_MAX_SUBSTEPS
+    ) {
+      runtime.step();
+      accumulator = Math.max(0, accumulator - RAPIER_FIXED_TIMESTEP);
+      substeps += 1;
+    }
+
+    if (substeps === RAPIER_MAX_SUBSTEPS) accumulator = 0;
   }
 
   function drainContactEvents() {
@@ -73,6 +95,7 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
     addBrick: bodyManager.addBrick,
     removeBrick: bodyManager.removeBrick,
     step,
+    resetAccumulator,
     drainContactEvents,
     getBallStates: bodyManager.getBallStates,
     applyImpulseToBall: bodyManager.applyImpulseToBall,
