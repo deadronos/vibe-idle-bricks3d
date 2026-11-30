@@ -175,7 +175,7 @@ describe('validators', () => {
       ['prestigePerks', 'futurePerk'],
       ['prestigePerks', 'toString'],
       ['prestigePerks', 'constructor'],
-    ] as const)('should reject unknown %s property %s', (section, property) => {
+    ] as const)('should classify unknown %s property %s as non-meaningful', (section, property) => {
       const state = createDefaultPersistedState();
       const record = { ...state[section]! };
       Object.defineProperty(record, property, {
@@ -185,7 +185,7 @@ describe('validators', () => {
       });
       Reflect.set(state, section, record);
 
-      expect(isDefaultPersisted(state)).toBe(false);
+      expect(isDefaultPersisted(state)).toBe(true);
     });
 
     it.each([
@@ -194,32 +194,35 @@ describe('validators', () => {
       ['unlockedAchievements', {}],
       ['settings', null],
       ['prestigePerks', null],
-    ] as const)('should reject invalid %s value', (field, value) => {
+    ] as const)('should classify invalid %s value as non-meaningful', (field, value) => {
       const state = createDefaultPersistedState();
       Reflect.set(state, field, value);
 
-      expect(isDefaultPersisted(state)).toBe(false);
+      expect(isDefaultPersisted(state)).toBe(true);
     });
 
     it.each([
       ['settings', 'enableSound', 'yes'],
       ['prestigePerks', 'startingBalls', 'one'],
-    ] as const)('should reject invalid %s.%s value', (section, field, value) => {
-      const state = createDefaultPersistedState();
-      const record = { ...state[section]! };
-      Reflect.set(record, field, value);
-      Reflect.set(state, section, record);
+    ] as const)(
+      'should classify invalid %s.%s value as non-meaningful',
+      (section, field, value) => {
+        const state = createDefaultPersistedState();
+        const record = { ...state[section]! };
+        Reflect.set(record, field, value);
+        Reflect.set(state, section, record);
 
-      expect(isDefaultPersisted(state)).toBe(false);
-    });
+        expect(isDefaultPersisted(state)).toBe(true);
+      }
+    );
 
     it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, 'now'])(
-      'should reject invalid save timestamp %s',
+      'should classify invalid save timestamp %s as non-meaningful',
       (lastSaveTime) => {
         const state = createDefaultPersistedState();
         Reflect.set(state, 'lastSaveTime', lastSaveTime);
 
-        expect(isDefaultPersisted(state)).toBe(false);
+        expect(isDefaultPersisted(state)).toBe(true);
       }
     );
 

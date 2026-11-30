@@ -71,6 +71,20 @@ describe('metaStorage', () => {
       expect(localStorage.getItem(name + ':meta')).toBeNull();
     });
 
+    it('setItem should NOT persist semantically invalid state to meta', () => {
+      const name = 'test-storage-invalid';
+      const stateObj = {
+        state: {
+          score: 'invalid',
+        },
+      };
+
+      storage.setItem(name, stateObj);
+
+      expect(localStorage.getItem(name)).toBe(JSON.stringify(stateObj));
+      expect(localStorage.getItem(name + ':meta')).toBeNull();
+    });
+
     it('getItem should return raw storage if meta is missing', () => {
       const name = 'test-get-raw';
       const stateObj = { state: { score: 10 } };
@@ -96,6 +110,17 @@ describe('metaStorage', () => {
       const metaState = { state: { score: 100 } };
 
       localStorage.setItem(name, JSON.stringify(defaultState));
+      localStorage.setItem(name + ':meta', JSON.stringify(metaState));
+
+      expect(storage.getItem(name)).toEqual(metaState);
+    });
+
+    it('getItem should prefer meta if raw is semantically invalid and meta is meaningful', () => {
+      const name = 'test-get-meta-invalid-raw';
+      const invalidState = { state: { score: 'invalid' } };
+      const metaState = { state: { score: 100 } };
+
+      localStorage.setItem(name, JSON.stringify(invalidState));
       localStorage.setItem(name + ':meta', JSON.stringify(metaState));
 
       expect(storage.getItem(name)).toEqual(metaState);
