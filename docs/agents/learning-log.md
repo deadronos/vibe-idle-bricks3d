@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-30 — evidence-based improvement audit
+
+- Symptom: The previous roadmap ended with completed work while untracked review findings remained around persistence recovery, pause semantics, Rapier parity, progression, accessibility, rendering budgets, and cross-system tests.
+- Fix: audit state, rendering, gameplay, UI, build output, and real desktop/mobile browser behavior; create deduplicated P1/P2 issues and replace `scatch.md` with dependency-aware implementation batches.
+- Docs updated: `scatch.md` and `docs/agents/learning-log.md`.
+- Follow-up: verify save recovery, frame invariants, 30/60/120 Hz physics, active roster behavior, accessibility, WebGL draw/resource budgets, and the full progression-persistence loop with each corresponding issue.
+
 ## 2026-11-28 — consolidate agent instructions
 
 - Symptom: Repository guides disagreed on commands and test placement. Wildcard instructions also applied a PowerShell task loop and Playwright test rules to unrelated work.

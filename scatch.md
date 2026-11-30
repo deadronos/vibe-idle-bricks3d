@@ -1,74 +1,114 @@
-# Next Issues Roadmap (`scatch.md`)
+## Next Issues Roadmap
 
-Organized execution batches for upcoming work on **Idle Bricks 3D**.
+Audit completed on 2026-11-30. Existing issues #102-#123 and their follow-up PRs are closed;
+this roadmap covers the next verified work.
 
-## Umbrella Issues
+## Audit Baseline
 
-- **#102** — [Umbrella] P0 Runtime Bugs, Memory Leaks & Physics Correctness
-- **#107** — [Umbrella] Rendering Performance & 3D Graphics Optimization
-- **#111** — [Umbrella] UI/UX, Mobile Layout & Accessibility Polish
-- **#116** — [Umbrella] Gameplay Balance, Core Loop & Game Scope
-- **#122** — [Umbrella] Code Quality, Cleanup & Maintainability
+- `pnpm run lint` passed.
+- `pnpm run typecheck` passed.
+- `pnpm run test:run` passed: 64 files and 460 tests.
+- `pnpm run build` passed; the deferred Rapier compatibility chunk remains about 4.3 MB
+  minified / 1.67 MB gzip.
+- Browser checks covered desktop and 390x844 mobile layouts. No reproducible instanced-ball
+  flicker was observed after the previous fix, but the current suite cannot assert flicker,
+  draw calls, DPR output, or GPU resource lifetime.
 
----
+## Batch 1 - Save Integrity and Rehydration
 
-## Batch 1 — P0 Stability, Leaks & Data Correctness (Done)
+> Goal: guarantee that corrupt or legacy saves recover safely and cannot create invalid runtime
+> state.
 
-> Goal: Eliminate console errors, GPU memory leaks, visual scaling bugs, and save/prestige data loss.
+- [ ] **#148** - [P1] Recover meta save when primary persistence is corrupt
+- [ ] **#149** - [P1] Make save rehydration deterministic and validated
+- [ ] **#150** - [P1] Align meta snapshot default detection with the persisted schema
 
-- [x] **#103** — Fix per-frame `ReferenceError: stepBallFrame is not defined` worker crash loop (`#102`, PR `#128`)
-- [x] **#104** — Fix 60 fps `GameScene` re-renders and per-frame GPU geometry leak in `Arena` (`#102`, PR `#127`)
-- [x] **#105** — Fix `BallsInstanced` 4x double-scaling bug and hardcoded white color (`#102`, PR `#125`)
-- [x] **#106** — Fix `performPrestige` wiping achievements/settings and align Wave 5 prestige threshold (`#102`, PR `#126`)
+Exit criteria:
 
----
+- Corrupt, missing, and legacy saves all reach a ready state.
+- Ball counts and other persisted counters are normalized before state use.
+- Meta recovery cannot overwrite meaningful current progress.
 
-## Batch 2 — Mobile & Desktop UX Blockers (Done)
+## Batch 2 - Frame-Loop and Rapier Correctness
 
-> Goal: Make the HUD clean, readable, and fully interactive on both desktop and mobile (`390×844`).
+> Goal: make paused and Rapier gameplay deterministic, bounded, and visually honest.
 
-- [x] **#112** — Fix mobile bottom-bar overlap occluding Pause button and Achievements panel (`#111`, PR `#131`)
-- [x] **#113** — Refine desktop HUD sizing (`upgrades-panel` width), spacing, and bottom hint legibility (`#111`, PR `#130`)
-- [x] **#114** — Guard global keyboard shortcuts (`Space`, `U`) when modals are open or inputs are focused (`#111`, PR `#129`)
+- [ ] **#151** - [P1] Freeze combo and ball-spawn timers while paused
+- [ ] **#153** - [P1] Make Rapier stepping frame-rate independent
+- [ ] **#154** - [P1] Add arena boundary colliders to Rapier mode
+- [ ] **#155** - [P1] Keep Rapier visual and contact radii aligned
+- [ ] **#156** - [P1] Remove silent visual truncation of live balls
 
----
+Exit criteria:
 
-## Batch 3 — 3D Rendering Performance & Visual Fidelity (Done)
+- Paused frames do not mutate gameplay timers or queues.
+- 30/60/120 Hz produce equivalent simulation trajectories.
+- Every live ball is in bounds, collides at its rendered radius, and remains visible.
 
-> Goal: Slash draw calls (~2,200+ → <20), remove 60 fps React state churn, and tune effects/contrast.
+## Batch 3 - Economy, Progression, and Accessibility
 
-- [x] **#108** — Instance `GeometricBackground` blocks and gate `MeshReflectorMaterial` by `graphicsQuality` (`#107`, PR `#135`)
-- [x] **#109** — Refactor `FloatingText` off 60 fps React `setState` and improve number contrast (`#107`, PR `#134`)
-- [x] **#110** — Short-circuit `ParticleSystem` when idle and fix particle glow / bloom threshold (`#107`, PR `#133`)
-- [x] **#86** — _(Pre-existing)_ Reduce oversized production chunks (PR `#136`)
+> Goal: make progression promises match gameplay and allow all players to use active controls.
 
----
+- [ ] **#152** - [P1] Make prestige multiplier policy consistent across earnings and perks
+- [ ] **#157** - [P1] Apply newly unlocked ball types to the active roster
+- [ ] **#158** - [P1] Add keyboard-accessible brick tapping
+- [ ] **#159** - [P1] Preserve onboarding guidance on mobile
 
-## Batch 4 — Gameplay Feel, Combo & Economy Balance (Done)
+Exit criteria:
 
-> Goal: Fix the broken combo trigger, smooth out progression curves, and make special bricks readable.
+- Prestige applies according to one documented policy.
+- Advertised ball unlocks immediately affect the active roster.
+- Keyboard and mobile users have equivalent active controls and onboarding.
 
-- [x] **#117** — Fix Combo system trigger so consecutive hits within 3s build combo (`#116`, PR `#137`)
-- [x] **#118** — Rebalance upgrade cost curves vs. wave income and cap/sub-step ball speed (`#116`, PR `#139`)
-- [x] **#119** — Differentiate special brick types (`golden`, `armor`, `explosive`) visually across damage states (`#116`, PR `#138`)
+## Batch 4 - Rendering and Performance Budgets
 
----
+> Goal: remove avoidable CPU/GPU work without reducing gameplay readability.
 
-## Batch 5 — Audio, Controls & Codebase Hygiene (Done)
+- [ ] **#160** - [P2] Instance legacy balls and remove per-ball store scans
+- [ ] **#161** - [P2] Add adaptive quality and budget the neon background
+- [ ] **#162** - [P2] Reduce transparent brick sorting and floating-text resource overhead
+- [ ] **#169** - [P2] Reduce the Rapier production-load footprint
 
-> Goal: Wire up sound, add missing player controls/toasts, and remove dead code & tech debt.
+Exit criteria:
 
-- [x] **#115** — Add missing HUD/Settings controls (Reset Save, PerfOverlay toggle, Crit/Prestige stats) and visual toasts (`#111`, PR `#142`)
-- [x] **#120** — Implement Web Audio synthesized SFX wired to the `enableSound` setting (`#116`, PR `#141`)
-- [x] **#123** — Clean up dead code (`Brick.tsx`, root `patch_*.cjs`), broken `rectAreaLight` props, and dual Rapier brick sync (`#122`, PR `#140`)
-- [x] **#84** — _(Pre-existing)_ Make `SettingsPanel` SAB controls ESM-safe (PR `#142`)
-- [x] **#85** — _(Pre-existing)_ Add explicit Rapier teardown when physics disabled (PR `#140`)
-- [x] **#87** — _(Pre-existing)_ Remove placeholder skipped mobile drawer e2e spec (PR `#140`)
+- Record draw-call, frame-time, renderer-memory, DPR, and transfer budgets.
+- High-cost effects respond to measured performance instead of DPR alone.
+- Opaque bricks and inactive floating labels do not consume avoidable rendering work.
 
----
+## Batch 5 - State and UI Maintainability
 
-## Batch 6 — Core Loop & Game Scope Expansion (Done)
+> Goal: make gameplay transitions pure, composed stores explicit, and feedback deterministic.
 
-> Goal: Deepen active + idle replayability once stability, performance, and balance are solid.
+- [ ] **#163** - [P2] Separate pure game reducers, effects, and persistence orchestration
+- [ ] **#164** - [P2] Prevent stale UI announcement timers from clearing newer messages
 
-- [x] **#121** — Expand core gameplay scope: click-to-damage, wave formations/bosses, ball types, and prestige perks (`#116`, PR `#143`)
+Exit criteria:
+
+- Store reducers return state/effects without performing rendering side effects during commit.
+- Persisted-schema, offline-economy, and initialization concerns have clear ownership.
+- Composed store actions are required by the public type contract.
+
+## Batch 6 - Gameplay UX, VFX, and Regression Coverage
+
+> Goal: close the feedback and test gaps that let cross-system regressions pass.
+
+- [ ] **#165** - [P2] Add WebGL, flicker, and resource-lifetime regression coverage
+- [ ] **#166** - [P2] Add an end-to-end progression, pause, and persistence scenario
+- [ ] **#167** - [P2] Clarify bulk upgrade quantities and capped outcomes
+- [ ] **#168** - [P2] Cap and normalize collateral VFX and add audio intensity controls
+
+Exit criteria:
+
+- Tests cover full progression and persistence, not only isolated slices.
+- Render tests include real WebGL resource, frame, and visual stability checks.
+- Upgrade, explosion, and audio feedback stay clear under high ball and combo loads.
+
+## Execution Order
+
+1. Complete Batch 1 before persistence or schema refactors.
+2. Complete Batch 2 before tuning frame-rate, VFX, or quality presets.
+3. Complete Batch 3 before adding more progression content.
+4. Complete Batches 4-6 in small, independently verifiable PRs.
+
+Do not close an issue based only on code inspection. Each issue should include focused tests,
+production-build checks, and browser or WebGL verification where the behavior is visual.
