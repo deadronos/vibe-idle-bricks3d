@@ -84,6 +84,8 @@ export function FrameManager() {
   }, [teardownRapier]);
 
   useFrame((_, delta) => {
+    if (isPaused) return;
+
     // Process ball spawn queue (for gradual spawning on reload)
     tryProcessBallSpawnQueue();
 
@@ -92,8 +94,6 @@ export function FrameManager() {
     if (comboCount > 0 && Date.now() - lastHitTime > 3000) {
       resetCombo();
     }
-
-    if (isPaused) return;
 
     const state = useGameStore.getState();
     const { balls, bricks, useRapierPhysics } = state;
