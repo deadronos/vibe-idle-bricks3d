@@ -102,7 +102,7 @@ export type RapierModule = {
  */
 export interface RapierWorld {
   /** Adds a ball to the simulation. */
-  addBall: (b: Ball) => void;
+  addBall: (b: Ball) => boolean;
   /** Removes a ball from the simulation. */
   removeBall: (id: string) => void;
   /** Adds a brick to the simulation. */

@@ -23,6 +23,19 @@ describe('ball capacity', () => {
     expect(useGameStore.getState().balls).toHaveLength(MAX_BALL_COUNT);
   });
 
+  it('does not direct-spawn into a slot reserved by the queue', () => {
+    useGameStore.setState({
+      balls: makeBalls(MAX_BALL_COUNT - 1),
+      ballCount: MAX_BALL_COUNT,
+      ballSpawnQueue: 1,
+    });
+
+    useGameStore.getState().spawnBall();
+
+    expect(useGameStore.getState().balls).toHaveLength(MAX_BALL_COUNT - 1);
+    expect(useGameStore.getState().ballSpawnQueue).toBe(1);
+  });
+
   it('only queues balls while there is remaining capacity', () => {
     useGameStore.setState({
       balls: makeBalls(MAX_BALL_COUNT - 2),
@@ -58,6 +71,20 @@ describe('ball capacity', () => {
 
     expect(useGameStore.getState().balls).toHaveLength(MAX_BALL_COUNT);
     expect(useGameStore.getState().ballSpawnQueue).toBe(0);
+  });
+
+  it('clamps an oversized queue to the capacity remaining after a timed spawn', () => {
+    useGameStore.setState({
+      balls: makeBalls(MAX_BALL_COUNT - 2),
+      ballCount: MAX_BALL_COUNT,
+      ballSpawnQueue: 10,
+      lastBallSpawnTime: 0,
+    });
+
+    useGameStore.getState().tryProcessBallSpawnQueue();
+
+    expect(useGameStore.getState().balls).toHaveLength(MAX_BALL_COUNT - 1);
+    expect(useGameStore.getState().ballSpawnQueue).toBe(1);
   });
 
   it('force processing fills only the remaining capacity', () => {

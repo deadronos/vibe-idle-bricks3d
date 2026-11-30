@@ -77,24 +77,50 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
    *
    * @param {Ball} b - The ball to add.
    */
-  function addBall(b: Ball) {
+  function addBall(b: Ball): boolean {
     if (ballBodies.has(b.id)) {
       // Update existing body's transform and velocity if possible
       const existing = ballBodies.get(b.id);
       try {
         const ex = existing ?? undefined;
-        if (ex && typeof ex.setTranslation === 'function')
-          ex.setTranslation(b.position[0], b.position[1], b.position[2]);
-        else if (ex && typeof ex.setTranslationRaw === 'function')
+        if (ex && typeof ex.setTranslationRaw === 'function') {
           ex.setTranslationRaw(b.position[0], b.position[1], b.position[2]);
-        if (ex && typeof ex.setLinvel === 'function')
-          ex.setLinvel(b.velocity[0], b.velocity[1], b.velocity[2]);
+        } else if (ex && typeof ex.setTranslation === 'function') {
+          const setTranslation = ex.setTranslation as unknown as (
+            translation: { x: number; y: number; z: number },
+            wakeUp: boolean
+          ) => unknown;
+          setTranslation.call(
+            ex,
+            {
+              x: b.position[0],
+              y: b.position[1],
+              z: b.position[2],
+            },
+            true
+          );
+        }
+        if (ex && typeof ex.setLinvel === 'function') {
+          const setLinvel = ex.setLinvel as unknown as (
+            velocity: { x: number; y: number; z: number },
+            wakeUp: boolean
+          ) => unknown;
+          setLinvel.call(
+            ex,
+            {
+              x: b.velocity[0],
+              y: b.velocity[1],
+              z: b.velocity[2],
+            },
+            true
+          );
+        }
       } catch (e) {
         void e;
       }
-      return;
+      return true;
     }
-    if (ballBodies.size >= MAX_BALL_COUNT) return;
+    if (ballBodies.size >= MAX_BALL_COUNT) return false;
 
     const descBuilder = rapier.RigidBodyDesc!.dynamic();
     descBuilder.setTranslation(b.position[0], b.position[1], b.position[2]);
@@ -135,6 +161,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
 
     ballBodies.set(b.id, body);
     ballRadii.set(b.id, b.radius);
+    return true;
   }
 
   /**
@@ -143,13 +170,13 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
    * @param {string} id - The ID of the ball to remove.
    */
   function removeBall(id: string) {
+    if (!ballBodies.has(id)) return;
     const b = ballBodies.get(id);
-    if (!b) return;
     try {
       // World exposes removeRigidBody in several builds
       const bAs = b as { handle?: unknown } | undefined;
       const bodyKey = bAs?.handle ?? b;
-      if (typeof runtime.removeRigidBody === 'function') {
+      if (b && typeof runtime.removeRigidBody === 'function') {
         try {
           runtime.removeRigidBody(b);
         } catch {

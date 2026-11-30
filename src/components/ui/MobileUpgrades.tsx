@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '../../store/gameStore';
-import { MAX_BALL_COUNT, MAX_BALL_SPEED } from '../../store/constants';
+import { getRemainingBallCapacity, MAX_BALL_COUNT, MAX_BALL_SPEED } from '../../store/constants';
 import { PrestigeModal } from './PrestigeModal';
 import { UpgradesList } from './UpgradesList';
 import type { BuyMultiplier } from '../../store/types';
@@ -14,7 +14,9 @@ import type { BuyMultiplier } from '../../store/types';
 export function MobileUpgrades() {
   const score = useGameStore((state) => state.score);
   const ballCount = useGameStore((state) => state.ballCount);
-  const reservedBallCount = useGameStore((state) => state.balls.length + state.ballSpawnQueue);
+  const hasRemainingBallCapacity = useGameStore(
+    (state) => getRemainingBallCapacity(state.balls.length, state.ballSpawnQueue) > 0
+  );
   const ballSpeed = useGameStore((state) => state.ballSpeed);
   const vibeCrystals = useGameStore((state) => state.vibeCrystals);
   const buyMultiplier = useGameStore((state) => state.buyMultiplier || 1);
@@ -118,9 +120,7 @@ export function MobileUpgrades() {
         <button
           className="upgrade-button quick-upgrade"
           onClick={() => upgradeBallCount()}
-          disabled={
-            score < ballCost || ballCount >= MAX_BALL_COUNT || reservedBallCount >= MAX_BALL_COUNT
-          }
+          disabled={score < ballCost || ballCount >= MAX_BALL_COUNT || !hasRemainingBallCapacity}
           aria-label={`Add Ball — costs ${ballCost.toLocaleString()} points`}
         >
           🔮

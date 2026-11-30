@@ -118,10 +118,10 @@ export const RapierPhysicsSystem = {
    *
    * @param {Ball} b - The ball to add.
    */
-  addBall(b: Ball) {
+  addBall(b: Ball): boolean {
     const w = _getWorld();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    safeVoidExecute(w as any, 'addBall', [b]);
+    return safeExecute(w as any, 'addBall', [b], false) ?? false;
   },
 
   /**
