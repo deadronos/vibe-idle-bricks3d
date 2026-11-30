@@ -42,8 +42,6 @@ const createGameState: GameStateCreator = (set, get, store) => ({
   ...createPersistenceSlice(set, get, store),
 });
 
-// Forward reference to break circular dependency - the getter is only called
-// during rehydration after the store is fully initialized
 /**
  * The main game store hook.
  * Uses Zustand with persistence middleware.
@@ -54,3 +52,6 @@ export const useGameStore: UseBoundStore<PersistedStoreApi<GameState>> = create<
     createPersistOptions(() => useGameStore)
   )
 );
+
+// Hydrate only after the exported store reference is initialized.
+void useGameStore.persist?.rehydrate();

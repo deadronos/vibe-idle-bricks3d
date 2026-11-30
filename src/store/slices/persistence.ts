@@ -147,6 +147,7 @@ export const createPersistOptions = (
   return {
     name: STORAGE_KEY,
     version: 1,
+    skipHydration: true,
     partialize: (state) => ({
       score: state.score,
       bricksDestroyed: state.bricksDestroyed,
