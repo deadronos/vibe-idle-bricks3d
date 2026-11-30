@@ -45,11 +45,30 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
   const runtime = world as RapierWorldRuntime;
   runtime.timestep = RAPIER_FIXED_TIMESTEP;
   let accumulator = 0;
+  const pendingContactEvents: ContactEvent[] = [];
+  const pendingContactKeys = new Set<string>();
 
   const bodyManager = createBodyManager(rapier, runtime);
 
+  function collectContactEvents() {
+    const runtimeEvents = parseRuntimeEvents(runtime, bodyManager.handleToEntity);
+    const events =
+      runtimeEvents.length > 0
+        ? runtimeEvents
+        : detectOverlaps(bodyManager.getBallStates(), bodyManager.brickBodies);
+
+    for (const event of events) {
+      const key = `${event.ballId}\0${event.brickId}`;
+      if (pendingContactKeys.has(key)) continue;
+      pendingContactKeys.add(key);
+      pendingContactEvents.push(event);
+    }
+  }
+
   function resetAccumulator() {
     accumulator = 0;
+    pendingContactEvents.length = 0;
+    pendingContactKeys.clear();
   }
 
   function step(dt = RAPIER_FIXED_TIMESTEP) {
@@ -63,6 +82,7 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
       substeps < RAPIER_MAX_SUBSTEPS
     ) {
       runtime.step();
+      collectContactEvents();
       accumulator = Math.max(0, accumulator - RAPIER_FIXED_TIMESTEP);
       substeps += 1;
     }
@@ -71,16 +91,16 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
   }
 
   function drainContactEvents() {
-    // Try to extract runtime-provided contact events (several rapier builds expose different APIs).
-    const events = parseRuntimeEvents(runtime, bodyManager.handleToEntity);
-    if (events.length > 0) return events;
-
-    // Many runtime builds don't expose a simple array — fall back to geometric overlap detection
-    return detectOverlaps(bodyManager.getBallStates(), bodyManager.brickBodies);
+    collectContactEvents();
+    const events = pendingContactEvents.splice(0);
+    pendingContactKeys.clear();
+    return events;
   }
 
   function destroy() {
     // Best-effort cleanup; libs may or may not expose explicit disposers.
+    pendingContactEvents.length = 0;
+    pendingContactKeys.clear();
     bodyManager.destroy();
     try {
       if (typeof runtime.free === 'function') runtime.free();

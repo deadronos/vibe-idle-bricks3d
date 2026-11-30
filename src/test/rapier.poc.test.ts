@@ -4,6 +4,7 @@ import { createWorld } from '../engine/rapier/rapierWorld';
 import type { BallState, RapierWorld } from '../engine/rapier/rapierWorld';
 import { stepBallFrame } from '../engine/collision';
 import type { Ball, Brick } from '../store/types';
+import { useGameStore } from '../store/gameStore';
 
 describe('Rapier PoC — init and single-ball vs single-brick parity', () => {
   it('initRapier() resolves or provides helpful error', async () => {
@@ -22,8 +23,8 @@ describe('Rapier PoC — init and single-ball vs single-brick parity', () => {
     const brick: Brick = {
       id: 'brick-1',
       position: [0, 0, 0],
-      health: 1,
-      maxHealth: 1,
+      health: 2,
+      maxHealth: 2,
       color: '#fff',
       value: 1,
       type: 'normal',
@@ -75,6 +76,7 @@ describe('Rapier PoC — init and single-ball vs single-brick parity', () => {
     w.addBall(ball);
 
     let rapierHitAt = -1;
+    let gameplayEvent: { ballId: string; brickId: string } | undefined;
     const maxSteps = 120;
 
     for (let i = 0; i < maxSteps; i++) {
@@ -83,6 +85,7 @@ describe('Rapier PoC — init and single-ball vs single-brick parity', () => {
       const events = w.drainContactEvents();
       if (events.length) {
         rapierHitAt = i;
+        gameplayEvent = events[0];
         break;
       }
     }
@@ -96,13 +99,12 @@ describe('Rapier PoC — init and single-ball vs single-brick parity', () => {
     const rapierDetected = rapierHitAt >= 0 || (s ? s.velocity[2] < 0 : false);
 
     expect(rapierDetected).toBeTruthy();
+    expect(gameplayEvent).toMatchObject({ ballId: ball.id, brickId: brick.id });
 
-    // The legacy engine uses frame-scaled speed while Rapier uses physical units, so the
-    // observable parity is collision detection rather than numerical position or speed.
-    if (s) {
-      expect(s.position.every(Number.isFinite)).toBe(true);
-      expect(s.velocity.every(Number.isFinite)).toBe(true);
-    }
+    useGameStore.setState({ bricks: [brick] });
+    useGameStore.getState().applyHits([{ brickId: gameplayEvent!.brickId, damage: ball.damage }]);
+    expect(useGameStore.getState().bricks[0].health).toBe(1);
+    expect(s?.position.every(Number.isFinite)).toBe(true);
 
     w.destroy();
     resetRapier();

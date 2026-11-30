@@ -2,6 +2,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ball, Brick } from '../store/types';
 import type { RapierWorld } from '../engine/rapier/rapierWorld';
+import { createWorld } from '../engine/rapier/rapierWorld';
 import { FrameManager } from '../engine/FrameManager';
 import { useGameStore } from '../store/gameStore';
 import { resetToKnownState } from './test-utils';
@@ -23,7 +24,7 @@ const mocks = vi.hoisted(() => {
   return {
     useFrame: vi.fn(),
     world,
-    currentWorld: null as typeof world | null,
+    currentWorld: null as RapierWorld | null,
     init: vi.fn(),
     destroy: vi.fn(),
     getWorld: vi.fn(),
@@ -66,10 +67,99 @@ const makeBrick = (id: string): Brick => ({
   value: 10,
 });
 
-const stepFrame = async () => {
+const stepFrame = async (delta = 1 / 60) => {
   const callback = mocks.useFrame.mock.calls.at(-1)![0] as (state: unknown, delta: number) => void;
-  await act(async () => callback(undefined, 1 / 60));
+  await act(async () => callback(undefined, delta));
 };
+
+type TransientBodyDescriptor = {
+  fixed: boolean;
+  position: [number, number, number];
+  velocity: [number, number, number];
+};
+
+function createTransientRapierModule() {
+  const bodyBuilder = (fixed: boolean) => ({
+    descriptor: { fixed, position: [0, 0, 0], velocity: [0, 0, 0] } as TransientBodyDescriptor,
+    setTranslation(x: number, y: number, z: number) {
+      this.descriptor.position = [x, y, z];
+      return this;
+    },
+    setLinvel(x: number, y: number, z: number) {
+      this.descriptor.velocity = [x, y, z];
+      return this;
+    },
+  });
+
+  class TransientWorld {
+    timestep = 1 / 60;
+    private nextHandle = 1;
+    private bodies: Array<{
+      handle: number;
+      descriptor: TransientBodyDescriptor;
+      translation: () => [number, number, number];
+      linvel: () => [number, number, number];
+      setTranslation: (x: number, y: number, z: number) => void;
+      setLinvel: (x: number, y: number, z: number) => void;
+    }> = [];
+
+    createRigidBody(builder: { descriptor: TransientBodyDescriptor }) {
+      const { descriptor } = builder;
+      const body = {
+        handle: this.nextHandle++,
+        descriptor,
+        translation: () => descriptor.position,
+        linvel: () => descriptor.velocity,
+        setTranslation: (x: number, y: number, z: number) => {
+          descriptor.position = [x, y, z];
+        },
+        setLinvel: (x: number, y: number, z: number) => {
+          descriptor.velocity = [x, y, z];
+        },
+      };
+      this.bodies.push(body);
+      return body;
+    }
+
+    createCollider() {
+      return this.nextHandle++;
+    }
+
+    step() {
+      for (const body of this.bodies) {
+        if (body.descriptor.fixed) continue;
+        body.descriptor.position = [
+          body.descriptor.position[0] + body.descriptor.velocity[0] * this.timestep,
+          body.descriptor.position[1] + body.descriptor.velocity[1] * this.timestep,
+          body.descriptor.position[2] + body.descriptor.velocity[2] * this.timestep,
+        ];
+      }
+    }
+
+    free() {}
+  }
+
+  const colliderBuilder = () => ({
+    setRestitution() {
+      return this;
+    },
+    setFriction() {
+      return this;
+    },
+  });
+
+  return {
+    World: TransientWorld,
+    RigidBodyDesc: {
+      dynamic: () => bodyBuilder(false),
+      fixed: () => bodyBuilder(true),
+    },
+    ColliderDesc: {
+      ball: colliderBuilder,
+      cuboid: colliderBuilder,
+    },
+  };
+}
 
 describe('FrameManager Rapier lifecycle', () => {
   beforeEach(() => {
@@ -192,4 +282,38 @@ describe('FrameManager Rapier lifecycle', () => {
     expect(mocks.world.resetAccumulator).toHaveBeenCalledOnce();
     expect(mocks.world.step).not.toHaveBeenCalled();
   });
+
+  it.each([30, 60, 120])(
+    'preserves transient ball-brick damage semantics at %i Hz',
+    async (frameRate) => {
+      const world = createWorld(createTransientRapierModule(), { x: 0, y: 0, z: 0 });
+      mocks.currentWorld = world;
+      mocks.init.mockResolvedValue(world);
+      resetToKnownState({
+        balls: [
+          {
+            ...makeBall('transient-ball'),
+            position: [-1, 0, 0],
+            velocity: [120, 0, 0],
+            radius: 0.5,
+          },
+        ],
+        bricks: [makeBrick('transient-brick')],
+        useRapierPhysics: true,
+        rapierActive: false,
+      });
+
+      const rendered = render(<FrameManager />);
+      try {
+        await stepFrame(1 / frameRate);
+        await waitFor(() => expect(world.getBallStates()).toHaveLength(1));
+        await stepFrame(1 / frameRate);
+
+        expect(useGameStore.getState().bricks[0].health).toBe(9);
+      } finally {
+        rendered.unmount();
+        world.destroy();
+      }
+    }
+  );
 });
