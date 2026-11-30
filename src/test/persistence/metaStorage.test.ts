@@ -112,6 +112,45 @@ describe('metaStorage', () => {
       expect(storage.getItem(name)).toEqual(rawState);
     });
 
+    it('getItem should recover meta if raw is corrupt', () => {
+      const name = 'test-get-corrupt-raw';
+      const metaState = { state: { score: 100 } };
+
+      localStorage.setItem(name, '{ invalid raw json');
+      localStorage.setItem(name + ':meta', JSON.stringify(metaState));
+
+      expect(storage.getItem(name)).toEqual(metaState);
+    });
+
+    it('getItem should recover meta if raw is missing', () => {
+      const name = 'test-get-missing-raw';
+      const metaState = { state: { score: 100 } };
+
+      localStorage.setItem(name + ':meta', JSON.stringify(metaState));
+
+      expect(storage.getItem(name)).toEqual(metaState);
+    });
+
+    it('getItem should return null if raw and meta are corrupt', () => {
+      const name = 'test-get-corrupt-snapshots';
+
+      localStorage.setItem(name, '{ invalid raw json');
+      localStorage.setItem(name + ':meta', '{ invalid meta json');
+
+      expect(storage.getItem(name)).toBeNull();
+    });
+
+    it('getItem should prefer a valid raw snapshot over meta', () => {
+      const name = 'test-get-valid-raw';
+      const rawState = { state: { score: 50 } };
+      const metaState = { state: { score: 100 } };
+
+      localStorage.setItem(name, JSON.stringify(rawState));
+      localStorage.setItem(name + ':meta', JSON.stringify(metaState));
+
+      expect(storage.getItem(name)).toEqual(rawState);
+    });
+
     it('removeItem should remove both raw and meta', () => {
       const name = 'test-remove';
       localStorage.setItem(name, 'foo');
