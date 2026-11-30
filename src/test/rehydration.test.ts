@@ -454,6 +454,56 @@ describe('Rehydration - Storage & Persistence', () => {
     expect(state.ballCount).toBe(1);
     expect(state.bricks.length).toBeGreaterThan(0);
     expect(state.balls.length).toBeGreaterThan(0);
+    expect(state.isRehydrated).toBe(true);
+  });
+
+  it('should finish hydration after malformed storage', async () => {
+    const storageKey = 'idle-bricks3d:game:v1';
+    localStorage.setItem(storageKey, '{malformed json');
+    localStorage.removeItem(storageKey + ':meta');
+
+    await useGameStore.persist?.rehydrate();
+
+    const state = useGameStore.getState();
+    expect(state.isRehydrated).toBe(true);
+    expect(state.score).toBeGreaterThanOrEqual(0);
+    expect(state.ballCount).toBeGreaterThanOrEqual(1);
+    expect(state.balls.length).toBeGreaterThan(0);
+  });
+
+  it('should merge a legacy partial save over current defaults', async () => {
+    const storageKey = 'idle-bricks3d:game:v1';
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: 1,
+        state: {
+          score: 500,
+          wave: 3,
+          ballDamage: 4,
+          settings: {
+            enableBloom: false,
+          },
+        },
+      })
+    );
+    localStorage.removeItem(storageKey + ':meta');
+
+    await useGameStore.persist?.rehydrate();
+
+    const state = useGameStore.getState();
+    expect(state.score).toBe(500);
+    expect(state.wave).toBe(3);
+    expect(state.ballDamageLevel).toBe(4);
+    expect(state.ballCount).toBe(1);
+    expect(state.settings).toEqual(
+      expect.objectContaining({
+        enableBloom: false,
+        enableShadows: true,
+        enableSound: true,
+        enableParticles: true,
+      })
+    );
   });
 
   it('should preserve settings', () => {

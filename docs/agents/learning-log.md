@@ -33,6 +33,13 @@ If a fix changes future agent behavior, update this file and the relevant guidan
 - Docs updated: `docs/agents/learning-log.md`.
 - Follow-up: Keep focused storage tests for corrupt primary, missing primary, corrupt both, and valid-primary precedence without changing rehydration or `isDefaultPersisted` policy.
 
+## 2026-11-30 — deterministic validated save rehydration
+
+- Symptom: Persisted saves could leave hydration incomplete, retain fractional or oversized counters, replace default settings with partial legacy objects, and schedule environment-dependent retry/revalidation work.
+- Fix: defer Zustand's raw save merge, validate persisted fields in one synchronous patch, normalize counter domains and ball caps, merge validated settings over current defaults, and make every storage outcome ready without timers.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: keep persistence regressions focused on real Zustand rehydrate calls so omitted legacy fields and malformed storage error paths cannot be hidden by direct helper tests.
+
 ## 2026-11-30 — evidence-based improvement audit
 
 - Symptom: The previous roadmap ended with completed work while untracked review findings remained around persistence recovery, pause semantics, Rapier parity, progression, accessibility, rendering budgets, and cross-system tests.

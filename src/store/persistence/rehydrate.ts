@@ -5,17 +5,18 @@ import {
   DEFAULT_BALL_SPEED,
   DEFAULT_CLICK_DAMAGE,
   DEFAULT_WAVE,
+  MAX_BALL_COUNT,
   MAX_BALL_SPEED,
+  MAX_CRIT_CHANCE,
 } from '../constants';
 import { getUnlockedBallTypes } from '../createInitials';
-import { normalizePrestigePerks, type PrestigePerkLevels } from '../prestigePerks';
-import type { Ball, BallType, Brick, GameState } from '../types';
-import { clampNumber } from './validators';
+import {
+  createDefaultPrestigePerks,
+  normalizePrestigePerks,
+  type PrestigePerkLevels,
+} from '../prestigePerks';
+import type { Ball, BallType, Brick, GameSettings, GameState } from '../types';
 
-/**
- * Dependencies required for rehydration logic.
- * Injected to make the function pure and testable.
- */
 export type RehydrateDeps = {
   useGameStore: {
     getState: () => GameState;
@@ -30,34 +31,260 @@ export type RehydrateDeps = {
   ) => GameState['unlockedAchievements'];
 };
 
-/** State shape provided during rehydration (subset of GameState) */
-export type RehydrateState = Pick<
-  GameState,
+type RehydrateFields =
   | 'score'
   | 'bricksDestroyed'
   | 'wave'
   | 'maxWaveReached'
   | 'ballDamage'
+  | 'ballDamageLevel'
   | 'ballSpeed'
   | 'ballCount'
+  | 'critChance'
+  | 'clickDamage'
+  | 'clickDamageLevel'
+  | 'unlockedBallTypes'
+  | 'prestigePerks'
   | 'unlockedAchievements'
   | 'settings'
+  | 'vibeCrystals'
+  | 'prestigeLevel'
+  | 'prestigeMultiplier'
+  | 'lastSaveTime';
+
+export type RehydrateState = Partial<Pick<GameState, RehydrateFields>>;
+
+export type NormalizedRehydrateState = Required<
+  Pick<GameState, Exclude<RehydrateFields, 'ballDamageLevel' | 'lastSaveTime'>>
 > &
-  Partial<
-    Pick<
-      GameState,
-      'ballDamageLevel' | 'clickDamage' | 'clickDamageLevel' | 'unlockedBallTypes' | 'prestigePerks'
-    >
-  >;
+  Pick<GameState, 'ballDamageLevel' | 'lastSaveTime'>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const finiteNumber = (value: unknown, fallback: number, min: number, max: number): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min) return fallback;
+  return Math.min(max, value);
+};
 
 /**
- * Handles the logic for restoring game state from persisted storage.
- *
- * @param {RehydrateState | undefined} state - The persisted state object.
- * @param {RehydrateDeps} deps - The dependencies needed for rehydration.
- * @throws {Error} If rehydration fails or dependencies are missing.
+ * Counter domains restored from storage:
+ * - score, bricks destroyed, crystal, and prestige values: whole numbers from 0 to MAX_SAFE_INTEGER
+ * - waves and upgrade levels: whole numbers from 1 to MAX_SAFE_INTEGER
+ * - ball count: whole numbers from 1 to MAX_BALL_COUNT
  */
-export const handleRehydrate = (state: RehydrateState | undefined, deps: RehydrateDeps) => {
+const integer = (value: unknown, fallback: number, min: number, max: number): number =>
+  Math.floor(finiteNumber(value, fallback, min, max));
+
+const normalizeSettings = (value: unknown, fallback: GameSettings): GameSettings => {
+  const settings = isRecord(value) ? value : {};
+  const booleanValue = (key: keyof GameSettings, defaultValue: boolean): boolean =>
+    typeof settings[key] === 'boolean' ? settings[key] : defaultValue;
+  const booleanOptional = (
+    key: keyof GameSettings,
+    defaultValue: boolean | undefined
+  ): boolean | undefined => {
+    const candidate = settings[key];
+    return typeof candidate === 'boolean' ? candidate : defaultValue;
+  };
+  const graphicsQuality =
+    settings.graphicsQuality === 'auto' ||
+    settings.graphicsQuality === 'low' ||
+    settings.graphicsQuality === 'medium' ||
+    settings.graphicsQuality === 'high'
+      ? settings.graphicsQuality
+      : fallback.graphicsQuality;
+
+  return {
+    enableBloom: booleanValue('enableBloom', fallback.enableBloom),
+    enableShadows: booleanValue('enableShadows', fallback.enableShadows),
+    enableSound: booleanValue('enableSound', fallback.enableSound),
+    enableParticles: booleanValue('enableParticles', fallback.enableParticles),
+    enableFullRigidPhysics: booleanOptional(
+      'enableFullRigidPhysics',
+      fallback.enableFullRigidPhysics
+    ),
+    graphicsQuality,
+    compactHudEnabled: booleanOptional('compactHudEnabled', fallback.compactHudEnabled),
+    enableSABPhysics: booleanOptional('enableSABPhysics', fallback.enableSABPhysics),
+    debugMode: booleanOptional('debugMode', fallback.debugMode),
+  };
+};
+
+const currentSettings = (current: Partial<GameState>): GameSettings => ({
+  enableBloom: current.settings?.enableBloom ?? true,
+  enableShadows: current.settings?.enableShadows ?? true,
+  enableSound: current.settings?.enableSound ?? true,
+  enableParticles: current.settings?.enableParticles ?? true,
+  enableFullRigidPhysics: current.settings?.enableFullRigidPhysics,
+  graphicsQuality: current.settings?.graphicsQuality ?? 'auto',
+  compactHudEnabled: current.settings?.compactHudEnabled,
+  enableSABPhysics: current.settings?.enableSABPhysics,
+  debugMode: current.settings?.debugMode,
+});
+
+const persistedRecord = (state: unknown): RehydrateState =>
+  isRecord(state) ? (state as RehydrateState) : {};
+
+export const normalizeRehydrateState = (
+  state: unknown,
+  currentState: GameState
+): NormalizedRehydrateState => {
+  const persisted = persistedRecord(state);
+  const fallbackScore = integer(currentState.score, 0, 0, Number.MAX_SAFE_INTEGER);
+  const score = integer(persisted.score, fallbackScore, 0, Number.MAX_SAFE_INTEGER);
+  const fallbackBricksDestroyed = integer(
+    currentState.bricksDestroyed,
+    0,
+    0,
+    Number.MAX_SAFE_INTEGER
+  );
+  const bricksDestroyed = integer(
+    persisted.bricksDestroyed,
+    fallbackBricksDestroyed,
+    0,
+    Number.MAX_SAFE_INTEGER
+  );
+  const fallbackWave = integer(currentState.wave, DEFAULT_WAVE, 1, Number.MAX_SAFE_INTEGER);
+  const wave = integer(persisted.wave, fallbackWave, 1, Number.MAX_SAFE_INTEGER);
+  const maxWaveReached = Math.max(
+    wave,
+    integer(
+      persisted.maxWaveReached,
+      Math.max(wave, integer(currentState.maxWaveReached, wave, 1, Number.MAX_SAFE_INTEGER)),
+      1,
+      Number.MAX_SAFE_INTEGER
+    )
+  );
+  const fallbackBallDamage = finiteNumber(
+    currentState.ballDamage,
+    DEFAULT_BALL_DAMAGE,
+    1,
+    Number.MAX_SAFE_INTEGER
+  );
+  const ballDamage = finiteNumber(
+    persisted.ballDamage,
+    fallbackBallDamage,
+    1,
+    Number.MAX_SAFE_INTEGER
+  );
+  const ballDamageLevel =
+    persisted.ballDamageLevel === undefined
+      ? persisted.ballDamage === undefined
+        ? integer(
+            currentState.ballDamageLevel,
+            getLegacyBallDamageLevel(ballDamage),
+            1,
+            Number.MAX_SAFE_INTEGER
+          )
+        : getLegacyBallDamageLevel(ballDamage)
+      : integer(persisted.ballDamageLevel, 1, 1, Number.MAX_SAFE_INTEGER);
+  const ballSpeed = finiteNumber(
+    persisted.ballSpeed,
+    finiteNumber(currentState.ballSpeed, DEFAULT_BALL_SPEED, 0.02, MAX_BALL_SPEED),
+    0.02,
+    MAX_BALL_SPEED
+  );
+  const ballCount = integer(
+    persisted.ballCount,
+    integer(currentState.ballCount, DEFAULT_BALL_COUNT, 1, MAX_BALL_COUNT),
+    1,
+    MAX_BALL_COUNT
+  );
+  const critChance = finiteNumber(
+    persisted.critChance,
+    finiteNumber(currentState.critChance, 0, 0, MAX_CRIT_CHANCE),
+    0,
+    MAX_CRIT_CHANCE
+  );
+  const clickDamage = finiteNumber(
+    persisted.clickDamage,
+    finiteNumber(currentState.clickDamage, DEFAULT_CLICK_DAMAGE, 1, Number.MAX_SAFE_INTEGER),
+    1,
+    Number.MAX_SAFE_INTEGER
+  );
+  const clickDamageLevel = integer(
+    persisted.clickDamageLevel,
+    integer(currentState.clickDamageLevel, 1, 1, Number.MAX_SAFE_INTEGER),
+    1,
+    Number.MAX_SAFE_INTEGER
+  );
+  const currentPerks = normalizePrestigePerks(
+    currentState.prestigePerks ?? createDefaultPrestigePerks()
+  );
+  const prestigePerks: PrestigePerkLevels =
+    persisted.prestigePerks === undefined
+      ? currentPerks
+      : normalizePrestigePerks(persisted.prestigePerks);
+  const unlockedAchievements = Array.isArray(persisted.unlockedAchievements)
+    ? persisted.unlockedAchievements.filter((id): id is string => typeof id === 'string')
+    : Array.isArray(currentState.unlockedAchievements)
+      ? currentState.unlockedAchievements.filter((id): id is string => typeof id === 'string')
+      : [];
+  const validBallTypes: BallType[] = ['normal', 'piercing', 'splash', 'sniper'];
+  const persistedBallTypes = Array.isArray(persisted.unlockedBallTypes)
+    ? persisted.unlockedBallTypes.filter((type): type is BallType =>
+        validBallTypes.includes(type as BallType)
+      )
+    : [];
+  const fallbackBallTypes = Array.isArray(currentState.unlockedBallTypes)
+    ? currentState.unlockedBallTypes.filter((type): type is BallType =>
+        validBallTypes.includes(type as BallType)
+      )
+    : [];
+  const unlockedBallTypes = getUnlockedBallTypes(
+    Math.max(wave, maxWaveReached),
+    persisted.unlockedBallTypes === undefined ? fallbackBallTypes : persistedBallTypes
+  );
+  const vibeCrystals = integer(
+    persisted.vibeCrystals,
+    integer(currentState.vibeCrystals, 0, 0, Number.MAX_SAFE_INTEGER),
+    0,
+    Number.MAX_SAFE_INTEGER
+  );
+  const prestigeLevel = integer(
+    persisted.prestigeLevel,
+    integer(currentState.prestigeLevel, 0, 0, Number.MAX_SAFE_INTEGER),
+    0,
+    Number.MAX_SAFE_INTEGER
+  );
+  const prestigeMultiplier = finiteNumber(
+    persisted.prestigeMultiplier,
+    finiteNumber(currentState.prestigeMultiplier, 1, 1, Number.MAX_SAFE_INTEGER),
+    1,
+    Number.MAX_SAFE_INTEGER
+  );
+  const lastSaveTime = finiteNumber(
+    persisted.lastSaveTime,
+    finiteNumber(currentState.lastSaveTime, 0, 0, Number.MAX_SAFE_INTEGER),
+    0,
+    Number.MAX_SAFE_INTEGER
+  );
+
+  return {
+    score,
+    bricksDestroyed,
+    wave,
+    maxWaveReached,
+    ballDamage,
+    ballDamageLevel,
+    ballSpeed,
+    ballCount,
+    critChance,
+    clickDamage,
+    clickDamageLevel,
+    unlockedBallTypes,
+    prestigePerks,
+    unlockedAchievements,
+    settings: normalizeSettings(persisted.settings, currentSettings(currentState)),
+    vibeCrystals,
+    prestigeLevel,
+    prestigeMultiplier,
+    lastSaveTime,
+  };
+};
+
+export const handleRehydrate = (state: unknown, deps: RehydrateDeps): void => {
   const {
     checkAndUnlockAchievements,
     createInitialBall,
@@ -65,241 +292,33 @@ export const handleRehydrate = (state: RehydrateState | undefined, deps: Rehydra
     getBallTypeForIndex,
     useGameStore,
   } = deps;
-
-  if (!state) {
-    useGameStore.setState({ isRehydrated: true });
-    return;
-  }
-
-  // Validate and clamp values after rehydration
-  const wave = clampNumber(state.wave, DEFAULT_WAVE, DEFAULT_WAVE);
-  const ballDamage = clampNumber(state.ballDamage, DEFAULT_BALL_DAMAGE, 1);
-  const ballDamageLevel =
-    typeof state.ballDamageLevel === 'number' && Number.isFinite(state.ballDamageLevel)
-      ? Math.max(1, Math.floor(state.ballDamageLevel))
-      : getLegacyBallDamageLevel(ballDamage);
-  const ballSpeed = Math.min(
-    clampNumber(state.ballSpeed, DEFAULT_BALL_SPEED, 0.02),
-    MAX_BALL_SPEED
+  const currentState = useGameStore.getState();
+  const restored = normalizeRehydrateState(state, currentState);
+  const achievementSafeState = { ...currentState, ...restored } as GameState;
+  const unlockedAchievements = checkAndUnlockAchievements(achievementSafeState, {
+    unlockedAchievements: restored.unlockedAchievements,
+    score: restored.score,
+    bricksDestroyed: restored.bricksDestroyed,
+    wave: restored.wave,
+    maxWaveReached: restored.maxWaveReached,
+    ballDamage: restored.ballDamage,
+    ballDamageLevel: restored.ballDamageLevel,
+    ballSpeed: restored.ballSpeed,
+    ballCount: restored.ballCount,
+  });
+  const initialBall = createInitialBall(
+    restored.ballSpeed,
+    restored.ballDamage,
+    getBallTypeForIndex(restored.unlockedBallTypes, 0)
   );
-  const ballCount = clampNumber(state.ballCount, DEFAULT_BALL_COUNT, 1);
-  const maxWaveReached = clampNumber(state.maxWaveReached, Math.max(DEFAULT_WAVE, wave), wave);
-  const score = clampNumber(state.score, 0, 0);
-  const bricksDestroyed = clampNumber(state.bricksDestroyed, 0, 0);
-  const clickDamageLevel =
-    typeof state.clickDamageLevel === 'number' && Number.isFinite(state.clickDamageLevel)
-      ? Math.max(1, Math.floor(state.clickDamageLevel))
-      : 1;
-  const clickDamage = clampNumber(state.clickDamage, DEFAULT_CLICK_DAMAGE, 1);
-  const validBallTypes: BallType[] = ['normal', 'piercing', 'splash', 'sniper'];
-  const unlockedBallTypes = getUnlockedBallTypes(
-    Math.max(wave, maxWaveReached),
-    Array.isArray(state.unlockedBallTypes)
-      ? state.unlockedBallTypes.filter((type): type is BallType =>
-          validBallTypes.includes(type as BallType)
-        )
-      : []
-  );
-  const prestigePerks: PrestigePerkLevels = normalizePrestigePerks(state.prestigePerks);
-  const unlockedAchievements = Array.isArray(state.unlockedAchievements)
-    ? state.unlockedAchievements.filter((id): id is string => typeof id === 'string')
-    : [];
-  const settings =
-    state.settings && typeof state.settings === 'object'
-      ? (state.settings as GameState['settings'])
-      : { enableBloom: true, enableShadows: true, enableSound: true, enableParticles: true };
 
-  // We'll attempt to apply rehydration synchronously when possible to avoid
-  // extra frame delay. However, in some initialization orders the store
-  // reference may not yet be available. In that case, defer to next tick
-  // (setTimeout) as a safe fallback. Always surface errors instead of
-  // silently swallowing them so issues are visible during dev/tests.
-
-  const applyRehydrate = () => {
-    if (
-      typeof createInitialBall !== 'function' ||
-      typeof createInitialBricks !== 'function' ||
-      typeof checkAndUnlockAchievements !== 'function' ||
-      !useGameStore ||
-      typeof useGameStore.setState !== 'function'
-    ) {
-      throw new Error('Missing dependencies for rehydration');
-    }
-
-    const achievementSafeState = {
-      ...useGameStore.getState(),
-      score,
-      bricksDestroyed,
-      wave,
-      maxWaveReached,
-      ballDamage,
-      ballDamageLevel,
-      ballSpeed,
-      ballCount,
-      unlockedAchievements,
-    };
-
-    const nextAchievements = checkAndUnlockAchievements(achievementSafeState, {
-      unlockedAchievements,
-      score,
-      bricksDestroyed,
-      wave,
-      maxWaveReached,
-      ballDamage,
-      ballDamageLevel,
-      ballSpeed,
-      ballCount,
-    });
-
-    // Clear ALL existing balls and create fresh ones with correct stats
-    const initialBall = createInitialBall(
-      ballSpeed,
-      ballDamage,
-      getBallTypeForIndex(unlockedBallTypes, 0)
-    );
-    const ballsToQueue = Math.max(0, ballCount - 1); // -1 because we have the initial ball
-
-    useGameStore.setState({
-      score,
-      bricksDestroyed,
-      wave,
-      maxWaveReached,
-      ballDamage,
-      ballDamageLevel,
-      ballSpeed,
-      ballCount,
-      clickDamage,
-      clickDamageLevel,
-      unlockedBallTypes,
-      prestigePerks,
-      unlockedAchievements: nextAchievements,
-      bricks: createInitialBricks(wave),
-      // Replace entire balls array - don't keep any default balls
-      balls: [initialBall],
-      ballSpawnQueue: ballsToQueue,
-      // Set to past time so queue processing can start immediately
-      lastBallSpawnTime: 0,
-      settings,
-      isRehydrated: true,
-    });
-  };
-
-  try {
-    // Try sync first
-    applyRehydrate();
-  } catch (err) {
-    // If sync fails due to init order, defer to next tick and don't swallow errors
-    const errMsg =
-      err && typeof err === 'object' && 'message' in err
-        ? String((err as { message?: unknown }).message)
-        : String(err);
-    console.warn('[GameStore] Deferring rehydrate to next tick due to init order:', errMsg);
-    setTimeout(() => {
-      try {
-        applyRehydrate();
-      } catch (error) {
-        console.error('[GameStore] Error in deferred rehydration:', error);
-        // Re-throw to make failures visible in tests/environments that surface uncaught errors
-        throw error;
-      }
-    }, 0);
-  }
-
-  // Safety net for runtime environments: if rehydration applied but no ball
-  // entities exist after a short delay (e.g. render/frame not running yet),
-  // force spawn all queued balls so the player doesn't lose purchased balls.
-  // Skip this behavior in test environment to keep tests deterministic.
-  try {
-    // SAFETY: browsers may omit process, while Node globals are not in the DOM typings.
-    const globalProc = globalThis as unknown as { process?: { env?: Record<string, string> } };
-    const isTestEnv =
-      typeof globalProc.process !== 'undefined' &&
-      !!globalProc.process?.env &&
-      globalProc.process?.env.NODE_ENV === 'test';
-    const shouldForceSpawn = typeof window !== 'undefined' && !isTestEnv;
-    if (shouldForceSpawn) {
-      setTimeout(() => {
-        try {
-          const current = useGameStore.getState();
-          if (
-            current.ballCount > 0 &&
-            (!Array.isArray(current.balls) || current.balls.length === 0)
-          ) {
-            console.warn(
-              '[GameStore] No balls present after rehydrate — forcing spawn of all balls via setState.'
-            );
-            try {
-              // Create all balls immediately to ensure runtime shows them.
-              const allBalls = Array.from({ length: current.ballCount }, (_, index) =>
-                createInitialBall(
-                  current.ballSpeed,
-                  current.ballDamage,
-                  getBallTypeForIndex(current.unlockedBallTypes, index)
-                )
-              );
-              // Overwrite balls and clear queue so rendering shows entities immediately
-              useGameStore.setState({
-                balls: allBalls,
-                ballSpawnQueue: 0,
-                lastBallSpawnTime: Date.now(),
-              });
-            } catch (spawnErr) {
-              console.error('[GameStore] Error forcing spawn via setState:', spawnErr);
-            }
-          }
-        } catch (e) {
-          console.error('[GameStore] Error in post-rehydrate safety net:', e);
-        }
-      }, 50);
-    }
-  } catch {
-    // Non-fatal
-  }
-
-  // Revalidate stats after a frame
-  setTimeout(() => {
-    const currentState = useGameStore.getState();
-    // SAFETY: browsers may omit process, while Node globals are not in the DOM typings.
-    const globalProc = globalThis as unknown as { process?: { env?: Record<string, string> } };
-    const isTestEnv =
-      typeof globalProc.process !== 'undefined' &&
-      !!globalProc.process?.env &&
-      globalProc.process?.env.NODE_ENV === 'test';
-
-    // Verify ball stats match store config
-    const ballStatMismatch = currentState.balls.some(
-      (ball) =>
-        ball.damage !== currentState.ballDamage ||
-        Math.abs(
-          Math.sqrt(
-            ball.velocity[0] * ball.velocity[0] +
-              ball.velocity[1] * ball.velocity[1] +
-              ball.velocity[2] * ball.velocity[2]
-          ) - currentState.ballSpeed
-        ) > 0.01
-    );
-
-    if (ballStatMismatch) {
-      if (!isTestEnv) {
-        console.warn(
-          '[GameStore] Ball stats mismatch detected! Rebuilding balls with correct stats.'
-        );
-      }
-      const rebuiltBalls = currentState.balls.map((ball) => ({
-        ...ball,
-        damage: currentState.ballDamage,
-        velocity: Array.from({ length: 3 }, (_, i) => {
-          const currentVelMagnitude = Math.sqrt(
-            ball.velocity[0] * ball.velocity[0] +
-              ball.velocity[1] * ball.velocity[1] +
-              ball.velocity[2] * ball.velocity[2]
-          );
-          return currentVelMagnitude > 0
-            ? (ball.velocity[i] / currentVelMagnitude) * currentState.ballSpeed
-            : ball.velocity[i];
-        }) as Ball['velocity'],
-      }));
-      useGameStore.setState({ balls: rebuiltBalls });
-    }
-  }, 16); // One frame at 60fps
+  useGameStore.setState({
+    ...restored,
+    unlockedAchievements,
+    bricks: createInitialBricks(restored.wave),
+    balls: [initialBall],
+    ballSpawnQueue: Math.max(0, restored.ballCount - 1),
+    lastBallSpawnTime: 0,
+    isRehydrated: true,
+  });
 };

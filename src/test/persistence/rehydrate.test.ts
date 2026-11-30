@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MAX_BALL_SPEED } from '../../store/constants';
+import {
+  DEFAULT_BALL_COUNT,
+  DEFAULT_BALL_DAMAGE,
+  DEFAULT_BALL_SPEED,
+  MAX_BALL_COUNT,
+  MAX_BALL_SPEED,
+} from '../../store/constants';
 import { handleRehydrate } from '../../store/persistence/rehydrate';
 import type { RehydrateDeps } from '../../store/persistence/rehydrate';
 import type { GameState } from '../../store/types';
@@ -26,14 +32,44 @@ describe('handleRehydrate', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useFakeTimers();
 
     // Default mock implementation
     mockGetState.mockReturnValue({
+      score: 0,
+      bricksDestroyed: 0,
+      wave: 1,
+      maxWaveReached: 1,
       balls: [],
-      ballCount: 1,
-      ballSpeed: 0.1,
-      ballDamage: 1,
+      ballCount: DEFAULT_BALL_COUNT,
+      ballSpeed: DEFAULT_BALL_SPEED,
+      ballDamage: DEFAULT_BALL_DAMAGE,
+      ballDamageLevel: 1,
+      clickDamage: 1,
+      clickDamageLevel: 1,
+      critChance: 0,
+      vibeCrystals: 0,
+      prestigeLevel: 0,
+      prestigeMultiplier: 1,
+      prestigePerks: {
+        startingBalls: 0,
+        offlineEfficiency: 0,
+        critMultiplier: 0,
+        autoUpgrade: 0,
+      },
+      unlockedAchievements: [],
+      unlockedBallTypes: ['normal'],
+      settings: {
+        enableBloom: true,
+        enableShadows: true,
+        enableSound: true,
+        enableParticles: true,
+        enableFullRigidPhysics: true,
+        graphicsQuality: 'auto',
+        compactHudEnabled: false,
+        enableSABPhysics: false,
+        debugMode: false,
+      },
+      lastSaveTime: 123,
     } as unknown as GameState);
 
     mockCreateInitialBall.mockReturnValue({ id: 'ball-1' });
@@ -41,13 +77,18 @@ describe('handleRehydrate', () => {
     mockCheckAndUnlockAchievements.mockReturnValue([]);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('should set isRehydrated to true if state is undefined', () => {
     handleRehydrate(undefined, mockDeps);
-    expect(mockSetState).toHaveBeenCalledWith({ isRehydrated: true });
+    expect(mockSetState).toHaveBeenCalledOnce();
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isRehydrated: true,
+        score: 0,
+        ballCount: DEFAULT_BALL_COUNT,
+      })
+    );
   });
 
   it('should apply rehydration synchronously when deps are available', () => {
@@ -71,36 +112,13 @@ describe('handleRehydrate', () => {
     );
   });
 
-  it('should defer rehydration if deps throw error (e.g. init order)', () => {
-    // Simulate error on first run
-    mockSetState.mockImplementationOnce(() => {
-      throw new Error('Not ready');
-    });
+  it('applies one patch without scheduling retry or revalidation timers', () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
 
-    const state = { score: 100 } as RehydrateState;
+    handleRehydrate({ score: 100 } as RehydrateState, mockDeps);
 
-    // Mock console.warn/error to keep test output clean
-    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    handleRehydrate(state, mockDeps);
-
-    // Should have tried and failed
-    expect(mockSetState).toHaveBeenCalledTimes(1);
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Deferring rehydrate'),
-      expect.anything()
-    );
-
-    // Advance timer to trigger retry
-    vi.runAllTimers();
-
-    // Should have tried again (mockSetState called again)
-    // Note: mockSetState was called once (failed), now should be called a second time (success)
-    expect(mockSetState).toHaveBeenCalledTimes(2);
-
-    consoleWarnSpy.mockRestore();
-    consoleErrorSpy.mockRestore();
+    expect(mockSetState).toHaveBeenCalledOnce();
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
   });
 
   it('should validate and clamp values', () => {
@@ -167,41 +185,93 @@ describe('handleRehydrate', () => {
     );
   });
 
-  it('should trigger safety net if balls are missing after rehydration (non-test env)', () => {
-    // This tests that it DOES NOT run in test env
-    handleRehydrate({ ballCount: 5 } as RehydrateState, mockDeps);
-
-    mockSetState.mockClear(); // clear the initial rehydrate call
-
-    vi.advanceTimersByTime(100);
-
-    // Should not have called setState again for the safety net
-    expect(mockSetState).not.toHaveBeenCalled();
-  });
-
-  it('should revalidate stats after a frame', () => {
-    // Setup state where balls have wrong stats
-    const badBall = { damage: 999, velocity: [1, 0, 0] };
-    mockGetState.mockReturnValue({
-      balls: [badBall],
-      ballDamage: 10,
-      ballSpeed: 1,
-    } as unknown as GameState);
-
-    handleRehydrate({ ballDamage: 10, ballSpeed: 1 } as RehydrateState, mockDeps);
-
-    mockSetState.mockClear(); // Clear initial rehydrate
-
-    // Advance timer for revalidate (16ms)
-    vi.advanceTimersByTime(20);
+  it('normalizes counter values to documented integer domains', () => {
+    handleRehydrate(
+      {
+        score: 12.8,
+        bricksDestroyed: 3.9,
+        wave: 2.7,
+        maxWaveReached: 1.2,
+        ballDamageLevel: 4.9,
+        clickDamageLevel: 2.1,
+        vibeCrystals: 6.8,
+        prestigeLevel: 1.9,
+      } as RehydrateState,
+      mockDeps
+    );
 
     expect(mockSetState).toHaveBeenCalledWith(
       expect.objectContaining({
-        balls: expect.arrayContaining([
-          expect.objectContaining({
-            damage: 10,
-          }),
-        ]),
+        score: 12,
+        bricksDestroyed: 3,
+        wave: 2,
+        maxWaveReached: 2,
+        ballDamageLevel: 4,
+        clickDamageLevel: 2,
+        vibeCrystals: 6,
+        prestigeLevel: 1,
+      })
+    );
+  });
+
+  it('clamps oversized ball counts before calculating the spawn queue', () => {
+    handleRehydrate({ ballCount: Number.MAX_SAFE_INTEGER } as RehydrateState, mockDeps);
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ballCount: MAX_BALL_COUNT,
+        ballSpawnQueue: MAX_BALL_COUNT - 1,
+      })
+    );
+  });
+
+  it('merges validated partial settings over current defaults', () => {
+    handleRehydrate(
+      {
+        score: 25,
+        settings: {
+          enableBloom: false,
+          enableSound: 'invalid',
+          graphicsQuality: 'cinematic',
+        },
+      } as unknown as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settings: expect.objectContaining({
+          enableBloom: false,
+          enableSound: true,
+          graphicsQuality: 'auto',
+          compactHudEnabled: false,
+        }),
+      })
+    );
+  });
+
+  it('preserves current defaults when an old save omits newer fields', () => {
+    mockGetState.mockReturnValue({
+      ...mockGetState(),
+      critChance: 0.12,
+      vibeCrystals: 4,
+      prestigeLevel: 2,
+      prestigeMultiplier: 2,
+      clickDamage: 3,
+      clickDamageLevel: 2,
+    } as GameState);
+
+    handleRehydrate({ score: 25, wave: 3 } as RehydrateState, mockDeps);
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        score: 25,
+        wave: 3,
+        critChance: 0.12,
+        vibeCrystals: 4,
+        prestigeLevel: 2,
+        prestigeMultiplier: 2,
+        clickDamage: 3,
+        clickDamageLevel: 2,
       })
     );
   });
