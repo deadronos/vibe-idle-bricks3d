@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-30 — freeze frame-loop mutations while paused
+
+- Symptom: `FrameManager` processed ball spawn queues and combo expiry before the pause guard, mutating balls, timers, and combo state while paused.
+- Fix: Return on paused frames before queue processing, combo expiry, physics stepping, or store updates; retain all existing work on the next unpaused frame.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Keep FrameManager regressions focused on observable paused-world invariants, including entity queues, score timers, and combo values, rather than only the pause flag.
+
 ## 2026-11-30 — recover corrupt primary persistence
 
 - Symptom: A malformed primary save prevented the valid `:meta` snapshot from being parsed, so Zustand received corrupt JSON during rehydration.

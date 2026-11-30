@@ -41,6 +41,7 @@ describe('FrameManager multithread fallback', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -81,5 +82,64 @@ describe('FrameManager multithread fallback', () => {
     expect(mocks.runtime.tickSimulation).not.toHaveBeenCalled();
     expect(allocations).not.toHaveBeenCalled();
     expect(useGameStore.getState().balls[0].position).toEqual([0.3, 0, 0]);
+  });
+
+  it('leaves paused-world state unchanged while frames advance', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    const balls = [
+      {
+        id: 'ball-1',
+        position: [0, 0, 0] as [number, number, number],
+        velocity: [1, 0, 0] as [number, number, number],
+        radius: 0.25,
+        damage: 1,
+        color: '#fff',
+      },
+    ];
+    resetToKnownState({
+      balls,
+      bricks: [],
+      isPaused: true,
+      useRapierPhysics: false,
+      ballSpawnQueue: 2,
+      lastBallSpawnTime: 0,
+      score: 42,
+      comboCount: 4,
+      comboMultiplier: 1.2,
+      lastHitTime: 1_000,
+    });
+    const initialState = {
+      balls,
+      ballSpawnQueue: 2,
+      lastBallSpawnTime: 0,
+      score: 42,
+      comboCount: 4,
+      comboMultiplier: 1.2,
+      lastHitTime: 1_000,
+    };
+
+    render(<FrameManager />);
+    const callback = mocks.useFrame.mock.calls.at(-1)![0] as (
+      state: unknown,
+      delta: number
+    ) => void;
+
+    act(() => {
+      callback(undefined, 1 / 60);
+      callback(undefined, 1 / 60);
+      callback(undefined, 1 / 60);
+    });
+
+    const state = useGameStore.getState();
+    expect({
+      balls: state.balls,
+      ballSpawnQueue: state.ballSpawnQueue,
+      lastBallSpawnTime: state.lastBallSpawnTime,
+      score: state.score,
+      comboCount: state.comboCount,
+      comboMultiplier: state.comboMultiplier,
+      lastHitTime: state.lastHitTime,
+    }).toEqual(initialState);
+    expect(state.balls).toBe(balls);
   });
 });
