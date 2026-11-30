@@ -1,4 +1,5 @@
 import { BRICK_HALF_SIZE } from '../collision/constants';
+import { ARENA_SIZE } from '../../store/constants';
 import type { Ball, Brick } from '../../store/types';
 import type { RapierModule, RapierWorldRuntime, RapierBody, BallState, Vec3 } from './types';
 import {
@@ -11,6 +12,8 @@ import {
   safeApplyTorque,
 } from './runtime-probes';
 
+const BOUNDARY_HALF_THICKNESS = 0.25;
+
 /**
  * Creates a body manager to handle Rapier bodies for balls and bricks.
  * Manages creation, removal, and state synchronization of physics bodies.
@@ -20,6 +23,7 @@ import {
  * @returns {Object} The body manager instance.
  */
 export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRuntime) {
+  const boundaryColliders: unknown[] = [];
   const ballBodies = new Map<string, RapierBody | undefined>();
   const brickBodies = new Map<
     string,
@@ -27,6 +31,45 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
   >();
   // Map of runtime handles (body or collider handles) -> game entity info { type, id }
   const handleToEntity = new Map<unknown, { type: 'ball' | 'brick'; id: string }>();
+
+  function addBoundary(
+    halfExtents: [number, number, number],
+    translation: [number, number, number]
+  ) {
+    const collider = rapier
+      .ColliderDesc!.cuboid(...halfExtents)
+      .setRestitution(1)
+      .setFriction(0);
+    collider.setTranslation(...translation);
+    boundaryColliders.push(runtime.createCollider(collider));
+  }
+
+  const halfArena = [ARENA_SIZE.width / 2, ARENA_SIZE.height / 2, ARENA_SIZE.depth / 2] as const;
+
+  addBoundary(
+    [BOUNDARY_HALF_THICKNESS, halfArena[1], halfArena[2]],
+    [-halfArena[0] - BOUNDARY_HALF_THICKNESS, 0, 0]
+  );
+  addBoundary(
+    [BOUNDARY_HALF_THICKNESS, halfArena[1], halfArena[2]],
+    [halfArena[0] + BOUNDARY_HALF_THICKNESS, 0, 0]
+  );
+  addBoundary(
+    [halfArena[0], BOUNDARY_HALF_THICKNESS, halfArena[2]],
+    [0, -halfArena[1] - BOUNDARY_HALF_THICKNESS, 0]
+  );
+  addBoundary(
+    [halfArena[0], BOUNDARY_HALF_THICKNESS, halfArena[2]],
+    [0, halfArena[1] + BOUNDARY_HALF_THICKNESS, 0]
+  );
+  addBoundary(
+    [halfArena[0], halfArena[1], BOUNDARY_HALF_THICKNESS],
+    [0, 0, -halfArena[2] - BOUNDARY_HALF_THICKNESS]
+  );
+  addBoundary(
+    [halfArena[0], halfArena[1], BOUNDARY_HALF_THICKNESS],
+    [0, 0, halfArena[2] + BOUNDARY_HALF_THICKNESS]
+  );
 
   /**
    * Adds or updates a ball in the physics world.
@@ -59,20 +102,16 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     const body = runtime.createRigidBody(descBuilder) as RapierBody | undefined;
 
     const collider = rapier.ColliderDesc!.ball(b.radius).setRestitution(1).setFriction(0);
-    // createCollider accepts a parent body handle or the body object depending on build
+    // Compat builds generally accept the body object; some older builds require its handle.
     let createdCollider: unknown | undefined;
     try {
-      const bAs = body as { handle?: unknown } | undefined;
-      if (bAs && bAs.handle !== undefined) {
-        createdCollider = runtime.createCollider(collider, bAs.handle);
-      } else {
-        createdCollider = runtime.createCollider(collider, body);
-      }
+      createdCollider = runtime.createCollider(collider, body);
     } catch (e) {
       // Some builds may return a plain handle or throw — tolerate both styles.
       void e;
       try {
-        createdCollider = runtime.createCollider(collider, body);
+        const bAs = body as { handle?: unknown } | undefined;
+        createdCollider = runtime.createCollider(collider, bAs?.handle ?? body);
       } catch (innerErr) {
         void innerErr;
         // ignore; collider is optional for the PoC step (we'll still be able to read transforms)
@@ -106,7 +145,13 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
       // World exposes removeRigidBody in several builds
       const bAs = b as { handle?: unknown } | undefined;
       const bodyKey = bAs?.handle ?? b;
-      if (typeof runtime.removeRigidBody === 'function') runtime.removeRigidBody(bodyKey);
+      if (typeof runtime.removeRigidBody === 'function') {
+        try {
+          runtime.removeRigidBody(b);
+        } catch {
+          runtime.removeRigidBody(bodyKey);
+        }
+      }
       // remove potential mappings
       try {
         handleToEntity.delete(bodyKey);
@@ -160,16 +205,12 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
 
     let createdCollider: unknown | undefined;
     try {
-      const bAs = body as { handle?: unknown } | undefined;
-      if (bAs && bAs.handle !== undefined) {
-        createdCollider = runtime.createCollider(collider, bAs.handle);
-      } else {
-        createdCollider = runtime.createCollider(collider, body);
-      }
+      createdCollider = runtime.createCollider(collider, body);
     } catch (e) {
       void e;
       try {
-        createdCollider = runtime.createCollider(collider, body);
+        const bAs = body as { handle?: unknown } | undefined;
+        createdCollider = runtime.createCollider(collider, bAs?.handle ?? body);
       } catch (innerErr) {
         void innerErr;
       }
@@ -201,7 +242,13 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     try {
       const bAs = info.body as { handle?: unknown } | undefined;
       const bodyKey = bAs?.handle ?? info.body;
-      if (typeof runtime.removeRigidBody === 'function') runtime.removeRigidBody(bodyKey);
+      if (typeof runtime.removeRigidBody === 'function') {
+        try {
+          runtime.removeRigidBody(info.body);
+        } catch {
+          runtime.removeRigidBody(bodyKey);
+        }
+      }
       try {
         handleToEntity.delete(bodyKey);
       } catch {
@@ -293,12 +340,21 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
    * Cleans up all managed bodies and mappings.
    */
   function destroy() {
+    for (const collider of boundaryColliders) {
+      try {
+        runtime.removeCollider?.(collider, false);
+      } catch {
+        // The containing world is freed immediately after this manager is destroyed.
+      }
+    }
+    boundaryColliders.length = 0;
     ballBodies.clear();
     brickBodies.clear();
     handleToEntity.clear();
   }
 
   return {
+    boundaryColliders,
     ballBodies,
     brickBodies,
     handleToEntity,

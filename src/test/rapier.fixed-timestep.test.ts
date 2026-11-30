@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createWorld } from '../engine/rapier/rapierWorld';
 import type { RapierWorld } from '../engine/rapier/rapierWorld';
+import { ARENA_SIZE } from '../store/constants';
 import type { Ball } from '../store/types';
 
 const FIXED_TIMESTEP = 1 / 120;
@@ -56,8 +57,10 @@ describe('Rapier fixed timestep integration', () => {
         }
       });
 
+      const xLimit = ARENA_SIZE.width / 2 - BALL.radius;
+      const expectedPosition = seconds <= xLimit ? seconds : xLimit - (seconds - xLimit);
       for (const position of finalPositions) {
-        expect(position).toBeCloseTo(seconds, 3);
+        expect(position).toBeCloseTo(expectedPosition, 3);
       }
       expect(Math.max(...finalPositions) - Math.min(...finalPositions)).toBeLessThan(1e-3);
     }
