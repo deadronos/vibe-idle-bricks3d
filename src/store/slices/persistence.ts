@@ -11,7 +11,12 @@ import {
 } from '../constants';
 import { checkAndUnlockAchievements } from '../achievements';
 import { createInitialBall, createInitialBricks, getBallTypeForIndex } from '../createInitials';
-import { createMetaStorage, handleRehydrate, hasExistingStorage } from '../persistence';
+import {
+  createMetaStorage,
+  handleRehydrate,
+  hasExistingStorage,
+  normalizeRehydrateState,
+} from '../persistence';
 import { createDefaultPrestigePerks, getPerkLevel } from '../prestigePerks';
 import type {
   GameActions,
@@ -136,89 +141,108 @@ export const createPersistenceSlice: GameStoreSlice<Pick<GameActions, 'resetGame
  */
 export const createPersistOptions = (
   getStore: () => UseBoundStore<StoreApi<GameState>>
-): PersistOptions<GameState, PersistedState> => ({
-  name: STORAGE_KEY,
-  version: 1,
-  partialize: (state) => ({
-    score: state.score,
-    bricksDestroyed: state.bricksDestroyed,
-    wave: state.wave,
-    maxWaveReached: state.maxWaveReached,
-    ballDamage: state.ballDamage,
-    ballDamageLevel: state.ballDamageLevel,
-    ballSpeed: state.ballSpeed,
-    ballCount: state.ballCount,
-    critChance: state.critChance,
-    clickDamage: state.clickDamage,
-    clickDamageLevel: state.clickDamageLevel,
-    unlockedBallTypes: state.unlockedBallTypes,
-    prestigePerks: state.prestigePerks,
-    unlockedAchievements: state.unlockedAchievements,
-    settings: state.settings,
-    vibeCrystals: state.vibeCrystals,
-    prestigeLevel: state.prestigeLevel,
-    prestigeMultiplier: state.prestigeMultiplier,
-    lastSaveTime: Date.now(),
-  }),
-  storage: createMetaStorage<PersistedState>(),
-  onRehydrateStorage: () => {
-    return (state) => {
-      if (!state) return;
+): PersistOptions<GameState, PersistedState> => {
+  let pendingPersistedState: Partial<PersistedState> | undefined;
 
-      const now = Date.now();
-      const lastSave = state.lastSaveTime || now;
-      // Cap offline progress to 24 hours to prevent extreme runaway
-      const secondsOffline = Math.min((now - lastSave) / 1000, 86400);
+  return {
+    name: STORAGE_KEY,
+    version: 1,
+    partialize: (state) => ({
+      score: state.score,
+      bricksDestroyed: state.bricksDestroyed,
+      wave: state.wave,
+      maxWaveReached: state.maxWaveReached,
+      ballDamage: state.ballDamage,
+      ballDamageLevel: state.ballDamageLevel,
+      ballSpeed: state.ballSpeed,
+      ballCount: state.ballCount,
+      critChance: state.critChance,
+      clickDamage: state.clickDamage,
+      clickDamageLevel: state.clickDamageLevel,
+      unlockedBallTypes: state.unlockedBallTypes,
+      prestigePerks: state.prestigePerks,
+      unlockedAchievements: state.unlockedAchievements,
+      settings: state.settings,
+      vibeCrystals: state.vibeCrystals,
+      prestigeLevel: state.prestigeLevel,
+      prestigeMultiplier: state.prestigeMultiplier,
+      lastSaveTime: Date.now(),
+    }),
+    storage: createMetaStorage<PersistedState>(),
+    merge: (persistedState, currentState) => {
+      pendingPersistedState =
+        persistedState && typeof persistedState === 'object'
+          ? (persistedState as Partial<PersistedState>)
+          : undefined;
+      return currentState;
+    },
+    onRehydrateStorage: () => {
+      pendingPersistedState = undefined;
 
-      if (secondsOffline > 60) {
-        // Enhanced Offline Progress Calculation
-        // base dps = balls * damage * speed
-        // factor in crit: average damage multiplier = 1 + (critChance * 2) [assuming 3x damage on crit for simplicity]
-        const critMult = 1 + (state.critChance || 0) * 2;
-        const offlinePerk = getPerkLevel(state.prestigePerks, 'offlineEfficiency');
-        const efficiency = 0.4 * (1 + offlinePerk * OFFLINE_EFFICIENCY_PER_LEVEL);
-        const dps = state.ballCount * state.ballDamage * state.ballSpeed * critMult * efficiency;
+      return (_state, error) => {
+        const store = getStore();
+        if (error) {
+          console.error('[GameStore] Storage rehydration error:', error);
+        }
 
-        // factor in prestige
-        const offlineEarnings = Math.floor(dps * secondsOffline * state.prestigeMultiplier);
+        try {
+          const now = Date.now();
+          const restored = normalizeRehydrateState(pendingPersistedState, store.getState());
+          const secondsOffline = Math.min(
+            Math.max(0, (now - (restored.lastSaveTime ?? now)) / 1000),
+            86400
+          );
+          let offlineEarnings = 0;
 
-        if (offlineEarnings > 0) {
-          state.score += offlineEarnings;
-
-          // Show announcement if possible (using setTimeout to wait for store ready)
-          setTimeout(() => {
-            const store = getStore().getState();
-            if (store.announce) {
-              store.announce(
-                `Welcome back! You earned ${offlineEarnings.toLocaleString()} points while away.`
-              );
-            }
-          }, 1000);
-
-          if (state.settings.debugMode) {
-            console.log(
-              `[Offline Progress] Earned ${offlineEarnings} score over ${secondsOffline.toFixed(0)}s`
+          if (secondsOffline > 60) {
+            const critMultiplier = 1 + restored.critChance * 2;
+            const offlinePerk = getPerkLevel(restored.prestigePerks, 'offlineEfficiency');
+            const efficiency = 0.4 * (1 + offlinePerk * OFFLINE_EFFICIENCY_PER_LEVEL);
+            const dps =
+              restored.ballCount *
+              restored.ballDamage *
+              restored.ballSpeed *
+              critMultiplier *
+              efficiency;
+            offlineEarnings = Math.min(
+              Number.MAX_SAFE_INTEGER - restored.score,
+              Math.floor(dps * secondsOffline * restored.prestigeMultiplier)
             );
           }
-        }
-      }
 
-      state.lastSaveTime = now;
+          handleRehydrate(
+            {
+              ...restored,
+              score: restored.score + Math.max(0, offlineEarnings),
+              lastSaveTime: now,
+            },
+            {
+              checkAndUnlockAchievements,
+              createInitialBall,
+              createInitialBricks,
+              getBallTypeForIndex,
+              useGameStore: store,
+            }
+          );
 
-      setTimeout(() => {
-        try {
-          const store = getStore();
-          handleRehydrate(state, {
-            checkAndUnlockAchievements,
-            createInitialBall,
-            createInitialBricks,
-            getBallTypeForIndex,
-            useGameStore: store,
-          });
-        } catch (e) {
-          console.error('[GameStore] handleRehydrate error:', e);
+          if (offlineEarnings > 0) {
+            store
+              .getState()
+              .announce?.(
+                `Welcome back! You earned ${offlineEarnings.toLocaleString()} points while away.`
+              );
+
+            if (restored.settings.debugMode) {
+              console.log(
+                `[Offline Progress] Earned ${offlineEarnings} score over ${secondsOffline.toFixed(0)}s`
+              );
+            }
+          }
+        } catch (rehydrationError) {
+          console.error('[GameStore] handleRehydrate error:', rehydrationError);
+          store.setState({ isRehydrated: true });
         }
-      }, 0);
-    };
-  },
-});
+      };
+    },
+  };
+};

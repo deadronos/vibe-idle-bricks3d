@@ -3,5 +3,9 @@
  * Includes storage creation, existing storage checks, and rehydration logic.
  */
 export { createMetaStorage, hasExistingStorage } from './persistence/metaStorage';
-export { handleRehydrate } from './persistence/rehydrate';
-export type { RehydrateDeps, RehydrateState } from './persistence/rehydrate';
+export { handleRehydrate, normalizeRehydrateState } from './persistence/rehydrate';
+export type {
+  NormalizedRehydrateState,
+  RehydrateDeps,
+  RehydrateState,
+} from './persistence/rehydrate';
