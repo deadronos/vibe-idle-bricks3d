@@ -12,7 +12,7 @@ import type { RapierWorld } from '../engine/rapier/rapierWorld';
 describe('rapierRuntime registry', () => {
   it('stores and returns module and world', () => {
     const dummy: RapierWorld = {
-      addBall: () => {},
+      addBall: () => true,
       removeBall: () => {},
       addBrick: () => {},
       removeBrick: () => {},

@@ -135,8 +135,7 @@ export function FrameManager() {
 
               for (const b of current.balls) {
                 try {
-                  w.addBall(b);
-                  regBallIds.current.add(b.id);
+                  if (w.addBall(b) !== false) regBallIds.current.add(b.id);
                 } catch (e) {
                   void e;
                 }
@@ -165,28 +164,27 @@ export function FrameManager() {
 
       const w = rapierWorldRef.current;
       if (w) {
-        // Sync newly-added balls
         const ballIds = new Set(balls.map((b) => b.id));
-        for (const b of balls) {
-          if (!regBallIds.current.has(b.id)) {
-            try {
-              w.addBall(b);
-            } catch (e) {
-              void e;
-            }
-            regBallIds.current.add(b.id);
-          }
-        }
 
-        // Cleanup removed balls
+        // Free stale physics capacity before registering replacement balls.
         for (const id of Array.from(regBallIds.current)) {
           if (!ballIds.has(id)) {
             try {
               w.removeBall(id);
+              regBallIds.current.delete(id);
             } catch (e) {
               void e;
             }
-            regBallIds.current.delete(id);
+          }
+        }
+
+        for (const b of balls) {
+          if (!regBallIds.current.has(b.id)) {
+            try {
+              if (w.addBall(b) !== false) regBallIds.current.add(b.id);
+            } catch (e) {
+              void e;
+            }
           }
         }
 

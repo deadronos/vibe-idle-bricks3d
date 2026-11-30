@@ -1,4 +1,4 @@
-import { DEFAULT_BALL_COUNT } from './constants';
+import { DEFAULT_BALL_COUNT, MAX_BALL_COUNT } from './constants';
 
 export type PrestigePerkId =
   | 'startingBalls'
@@ -68,4 +68,4 @@ export const normalizePrestigePerks = (perks: unknown): PrestigePerkLevels => {
 };
 
 export const getStartingBallCount = (perks: PrestigePerkLevels | undefined): number =>
-  DEFAULT_BALL_COUNT + getPerkLevel(perks, 'startingBalls');
+  Math.min(MAX_BALL_COUNT, DEFAULT_BALL_COUNT + getPerkLevel(perks, 'startingBalls'));

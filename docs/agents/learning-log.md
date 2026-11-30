@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-11-30 — enforce one live-ball capacity
+
+- Symptom: Store and Rapier entrypoints could create more live balls than quality-based instancing capacity, allowing `mesh.count` to omit physically active state.
+- Fix: Enforce `MAX_BALL_COUNT` for direct, queued, forced, upgraded, prestige, and Rapier ball creation; reserve it in instanced rendering and treat queued balls as reserved in upgrade UI.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Test direct and queued spawn boundaries, actual Rapier body counts, all quality capacities, mixed `mesh.count` values, persistence caps, and per-instance radii together for future capacity changes.
+
 ## 2026-11-30 — freeze frame-loop mutations while paused
 
 - Symptom: `FrameManager` processed ball spawn queues and combo expiry before the pause guard, mutating balls, timers, and combo state while paused.

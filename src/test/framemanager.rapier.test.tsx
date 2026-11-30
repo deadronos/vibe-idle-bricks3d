@@ -6,6 +6,7 @@ import { createWorld } from '../engine/rapier/rapierWorld';
 import { FrameManager } from '../engine/FrameManager';
 import { useGameStore } from '../store/gameStore';
 import { resetToKnownState } from './test-utils';
+import { MAX_BALL_COUNT } from '../store/constants';
 
 const mocks = vi.hoisted(() => {
   const world = {
@@ -167,6 +168,8 @@ function createTransientRapierModule() {
 describe('FrameManager Rapier lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.world.addBall.mockImplementation(() => true);
+    mocks.world.removeBall.mockImplementation(() => {});
     mocks.currentWorld = null;
     mocks.world.drainContactEvents.mockReturnValue([]);
     mocks.world.getBallStates.mockReturnValue([]);
@@ -225,6 +228,40 @@ describe('FrameManager Rapier lifecycle', () => {
     expect(mocks.world.addBall).toHaveBeenCalledTimes(2);
     expect(mocks.world.removeBrick).not.toHaveBeenCalled();
     expect(mocks.world.removeBall).not.toHaveBeenCalled();
+  });
+
+  it('replaces a full ball roster after removing stale bodies', async () => {
+    const oldBalls = Array.from({ length: MAX_BALL_COUNT }, (_, index) =>
+      makeBall(`old-ball-${index}`)
+    );
+    const newBalls = Array.from({ length: MAX_BALL_COUNT }, (_, index) =>
+      makeBall(`new-ball-${index}`)
+    );
+    const activeIds = new Set(oldBalls.map((ball) => ball.id));
+
+    mocks.world.addBall.mockImplementation((ball: Ball) => {
+      if (!activeIds.has(ball.id) && activeIds.size >= MAX_BALL_COUNT) return false;
+      activeIds.add(ball.id);
+      return true;
+    });
+    mocks.world.removeBall.mockImplementation((id: string) => {
+      activeIds.delete(id);
+    });
+    resetToKnownState({
+      balls: oldBalls,
+      bricks: [],
+      useRapierPhysics: true,
+      rapierActive: false,
+    });
+    render(<FrameManager />);
+
+    await stepFrame();
+    await waitFor(() => expect(mocks.world.addBall).toHaveBeenCalledTimes(MAX_BALL_COUNT));
+
+    act(() => useGameStore.setState({ balls: newBalls }));
+    await stepFrame();
+
+    expect([...activeIds].sort()).toEqual(newBalls.map((ball) => ball.id).sort());
   });
 
   it('destroys a world whose initialization finishes after physics is disabled', async () => {

@@ -60,6 +60,10 @@ export const WAVE_HEALTH_SCALE_FACTOR = 0.08;
 export const WAVE_SCORE_SCALE_FACTOR = 0.15;
 /** Maximum number of balls allowed. */
 export const MAX_BALL_COUNT = 20;
+
+/** Remaining ball slots after active and queued reservations. */
+export const getRemainingBallCapacity = (activeCount: number, queuedCount = 0): number =>
+  Math.max(0, MAX_BALL_COUNT - activeCount - queuedCount);
 /** Maximum ball speed allowed through upgrades and restored saves. */
 export const MAX_BALL_SPEED = 0.3;
 /** Damage multiplier applied by each damage upgrade. */

@@ -4,6 +4,7 @@ import { useGameStore } from '../store/gameStore';
 import type { Ball as BallType, Brick } from '../store/types';
 import { BricksLayer } from '../components/GameScene/BricksLayer';
 import { BallsLayer } from '../components/GameScene/BallsLayer';
+import { MAX_BALL_COUNT } from '../store/constants';
 
 vi.mock('../components/bricks/BricksInstanced', () => ({
   BricksInstanced: ({ bricks }: { bricks: Brick[] }) => (
@@ -78,6 +79,17 @@ describe('BallsLayer', () => {
     render(<BallsLayer rapierActive computedQuality="medium" />);
 
     expect(screen.getByTestId('balls-instanced')).toHaveAttribute('data-max', '128');
+  });
+
+  it.each([
+    ['low', 64],
+    ['medium', 128],
+    ['high', 256],
+  ] as const)('keeps the %s quality capacity at or above the shared ball cap', (quality, max) => {
+    render(<BallsLayer rapierActive computedQuality={quality} />);
+
+    expect(max).toBeGreaterThanOrEqual(MAX_BALL_COUNT);
+    expect(screen.getByTestId('balls-instanced')).toHaveAttribute('data-max', String(max));
   });
 
   it('renders individual balls when Rapier is inactive', () => {

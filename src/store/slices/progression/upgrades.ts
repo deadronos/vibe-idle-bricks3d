@@ -9,6 +9,7 @@ import {
   CLICK_DAMAGE_UPGRADE_MULTIPLIER,
   DAMAGE_UPGRADE_MULTIPLIER,
   DEFAULT_CLICK_DAMAGE,
+  getRemainingBallCapacity,
   MAX_BALL_COUNT,
   MAX_BALL_SPEED,
   MAX_CRIT_CHANCE,
@@ -131,7 +132,10 @@ export const createUpgradesSlice: GameStoreSlice<
       75,
       1.8,
       state.ballCount - 1,
-      MAX_BALL_COUNT - state.ballCount
+      Math.min(
+        MAX_BALL_COUNT - state.ballCount,
+        getRemainingBallCapacity(state.balls.length, state.ballSpawnQueue ?? 0)
+      )
     );
     return getTotalCost(75, 1.8, state.ballCount - 1, Math.max(1, count));
   },
@@ -210,7 +214,10 @@ export const createUpgradesSlice: GameStoreSlice<
         75,
         1.8,
         state.ballCount - 1,
-        MAX_BALL_COUNT - state.ballCount
+        Math.min(
+          MAX_BALL_COUNT - state.ballCount,
+          getRemainingBallCapacity(state.balls.length, state.ballSpawnQueue ?? 0)
+        )
       );
       if (count <= 0) return state;
       const cost = getTotalCost(75, 1.8, state.ballCount - 1, count);
