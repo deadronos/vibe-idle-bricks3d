@@ -14,6 +14,8 @@ import { getRenderingOptions } from './GameScene/utils';
 interface BallsInstancedProps {
   /** Optional physics world instance. Defaults to global runtime. */
   world?: RapierWorld | null;
+  /** Source of per-frame ball transforms: Rapier world or Zustand store. */
+  source?: 'rapier' | 'store';
   /** Requested instance capacity. The shared ball cap is always reserved. */
   maxInstances?: number;
   /** Ball entities used for per-instance colors. */
@@ -24,23 +26,27 @@ interface BallsInstancedProps {
 
 /**
  * Renders multiple balls using instanced rendering.
- * Efficiently updates positions based on physics state.
+ * Efficiently updates positions based on physics or store state.
  *
  * @param {BallsInstancedProps} props - Component props.
  * @returns {JSX.Element} The instanced mesh.
  */
 export function BallsInstanced({
   world,
+  source = 'rapier',
   maxInstances = 128,
   balls = [],
   geometrySegments,
 }: BallsInstancedProps) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  // Instance indices follow physics state order; colors are looked up by ball id.
+  // Instance indices follow physics/store state order; Rapier colors are looked up by ball id.
   const tmpMat = useMemo(() => new THREE.Matrix4(), []);
   const tmpScale = useMemo(() => new THREE.Vector3(), []);
   const tmpColor = useMemo(() => new THREE.Color(), []);
-  const ballColors = useMemo(() => new Map(balls.map((ball) => [ball.id, ball.color])), [balls]);
+  const ballColors = useMemo(
+    () => (source === 'rapier' ? new Map(balls.map((ball) => [ball.id, ball.color])) : null),
+    [balls, source]
+  );
   const settings = useGameStore((state) => state.settings);
   const { computedQuality } = useMemo(() => getRenderingOptions(settings), [settings]);
   const instanceCapacity = Math.max(maxInstances, MAX_BALL_COUNT);
@@ -48,23 +54,31 @@ export function BallsInstanced({
     geometrySegments ?? (computedQuality === 'high' ? 16 : computedQuality === 'medium' ? 8 : 6);
 
   useFrame(() => {
-    // If caller didn't pass a world instance, try the shared runtime registry
-    const w = world ?? getRapierWorld();
-    if (!w || !meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!mesh) return;
 
-    const states: BallState[] = w.getBallStates();
+    const isStoreSource = source === 'store';
+    let states: readonly (BallState | BallType)[];
+    if (isStoreSource) {
+      states = useGameStore.getState().balls;
+    } else {
+      // If caller didn't pass a world instance, try the shared runtime registry
+      const w = world ?? getRapierWorld();
+      if (!w) return;
+      states = w.getBallStates();
+    }
 
     // The physics/store cap guarantees every valid state fits in the instance capacity.
     const count = Math.min(states.length, instanceCapacity);
 
     // Update the instance count if it changed
-    if (meshRef.current.count !== count) {
-      meshRef.current.count = count;
+    if (mesh.count !== count) {
+      mesh.count = count;
     }
 
-    const hadInstanceColor = meshRef.current.instanceColor !== null;
+    const hadInstanceColor = mesh.instanceColor !== null;
 
-    // Direct assignment loop - O(count) with no allocations
+    // Direct assignment loop - O(count) with no allocations or .find() scans
     for (let i = 0; i < count; i++) {
       const s = states[i];
       tmpMat.identity();
@@ -72,18 +86,20 @@ export function BallsInstanced({
       // simple uniform scale from radius - reuse tmpScale to avoid allocations
       tmpMat.scale(tmpScale.set(s.radius, s.radius, s.radius));
 
-      meshRef.current.setMatrixAt(i, tmpMat);
+      mesh.setMatrixAt(i, tmpMat);
 
-      const color = ballColors.get(s.id) ?? '#ffffff';
-      meshRef.current.setColorAt(i, tmpColor.set(color));
+      const color = isStoreSource
+        ? ((s as BallType).color ?? '#ffffff')
+        : (ballColors?.get(s.id) ?? '#ffffff');
+      mesh.setColorAt(i, tmpColor.set(color));
     }
 
     if (count > 0) {
-      meshRef.current.instanceMatrix.needsUpdate = true;
-      if (meshRef.current.instanceColor) {
-        meshRef.current.instanceColor.needsUpdate = true;
-        if (!hadInstanceColor && !Array.isArray(meshRef.current.material)) {
-          meshRef.current.material.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+        if (!hadInstanceColor && !Array.isArray(mesh.material)) {
+          mesh.material.needsUpdate = true;
         }
       }
     }

@@ -27,9 +27,16 @@ vi.mock('@react-three/fiber', () => ({
   },
 }));
 
+const storeState = vi.hoisted(() => ({
+  settings: { graphicsQuality: 'medium' as const },
+  balls: [] as Ball[],
+}));
+
 vi.mock('../store/gameStore', () => ({
-  useGameStore: (selector: (state: { settings: { graphicsQuality: 'medium' } }) => unknown) =>
-    selector({ settings: { graphicsQuality: 'medium' } }),
+  useGameStore: Object.assign(
+    (selector: (state: typeof storeState) => unknown) => selector(storeState),
+    { getState: () => storeState }
+  ),
 }));
 
 const initialStates: BallState[] = [
@@ -154,5 +161,46 @@ describe('BallsInstanced', () => {
 
     expect(element.props.args[2]).toBe(MAX_BALL_COUNT);
     expect(mesh.count).toBe(1);
+  });
+
+  it('reads indexed positions, radii, and colors directly from store when source is store', () => {
+    storeState.balls = [
+      {
+        id: 'store-0',
+        position: [2, 3, 4],
+        velocity: [0, 0, 0],
+        radius: 0.4,
+        damage: 1,
+        color: '#00ff00',
+      },
+      {
+        id: 'store-1',
+        position: [5, 6, 7],
+        velocity: [0, 0, 0],
+        radius: 0.8,
+        damage: 1,
+        color: '#0000ff',
+      },
+    ];
+    const findSpy = vi.spyOn(storeState.balls, 'find');
+
+    BallsInstanced({ source: 'store', balls: storeState.balls, geometrySegments: 12 });
+    expect(frame.current).toBeTypeOf('function');
+    frame.current!();
+
+    expect(findSpy).not.toHaveBeenCalled();
+    expect(mesh.count).toBe(2);
+
+    const matrix = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    mesh.getMatrixAt(1, matrix);
+    matrix.decompose(pos, new THREE.Quaternion(), scale);
+    expect(pos.toArray()).toEqual([5, 6, 7]);
+    expect(scale.x).toBeCloseTo(0.8);
+
+    const color = new THREE.Color();
+    mesh.getColorAt(1, color);
+    expect(color.getHexString()).toBe('0000ff');
   });
 });

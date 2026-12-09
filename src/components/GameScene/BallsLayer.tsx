@@ -1,6 +1,5 @@
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useGameStore } from '../../store/gameStore';
-import { Ball } from '../Ball';
 import BallsInstanced from '../BallsInstanced';
 
 type BallsLayerProps = {
@@ -10,7 +9,7 @@ type BallsLayerProps = {
 
 /**
  * Manages the rendering of balls in the scene.
- * Switches between individual components and instanced rendering based on physics engine status.
+ * Uses instanced rendering for both Rapier and legacy physics modes.
  *
  * @param {BallsLayerProps} props - Component props.
  * @returns {JSX.Element} The balls layer.
@@ -30,16 +29,12 @@ export function BallsLayer({ rapierActive, computedQuality }: BallsLayerProps) {
       )
   );
 
-  if (rapierActive) {
-    const maxInstances = computedQuality === 'high' ? 256 : computedQuality === 'medium' ? 128 : 64;
-    return <BallsInstanced maxInstances={maxInstances} balls={balls} />;
-  }
-
+  const maxInstances = computedQuality === 'high' ? 256 : computedQuality === 'medium' ? 128 : 64;
   return (
-    <>
-      {balls.map((ball) => (
-        <Ball key={ball.id} ball={ball} />
-      ))}
-    </>
+    <BallsInstanced
+      maxInstances={maxInstances}
+      balls={balls}
+      source={rapierActive ? 'rapier' : 'store'}
+    />
   );
 }
