@@ -267,6 +267,12 @@ describe('BricksInstanced', () => {
       'meshStandardMaterial',
       'meshStandardMaterial',
     ]);
+    instances.forEach((mesh) => {
+      expect(mesh.props.children[1].props).toMatchObject({
+        transparent: false,
+        depthWrite: true,
+      });
+    });
     expect(instances[1].props.children[1].props).toMatchObject({
       emissive: '#FFD700',
       emissiveIntensity: 0.25,
@@ -298,7 +304,11 @@ describe('BricksInstanced', () => {
 
     instances.forEach((mesh) => {
       expect(mesh.props.children[1].type).toBe('meshBasicMaterial');
-      expect(mesh.props.children[1].props.color).toBe('white');
+      expect(mesh.props.children[1].props).toMatchObject({
+        color: 'white',
+        transparent: false,
+        depthWrite: true,
+      });
     });
   });
 
