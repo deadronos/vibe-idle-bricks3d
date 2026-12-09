@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { isValidElement, type ReactElement } from 'react';
 import { MeshReflectorMaterial } from '@react-three/drei';
-import { GeometricBackground } from '../components/GeometricBackground';
+import {
+  GEOMETRIC_BACKGROUND_DRAW_CALL_BUDGET,
+  GeometricBackground,
+} from '../components/GeometricBackground';
 
 const hooks = vi.hoisted(() => ({
   quality: 'high' as 'auto' | 'low' | 'medium' | 'high',
+  adaptiveQualityTier: null as 'low' | 'medium' | 'high' | null,
   layoutEffects: [] as Array<() => void>,
   cleanups: [] as Array<() => void>,
 }));
@@ -40,8 +44,13 @@ vi.mock('../store/gameStore', () => ({
   useGameStore: (
     selector: (state: {
       settings: { graphicsQuality: 'auto' | 'low' | 'medium' | 'high'; enableShadows: boolean };
+      adaptiveQualityTier: 'low' | 'medium' | 'high' | null;
     }) => unknown
-  ) => selector({ settings: { graphicsQuality: hooks.quality, enableShadows: true } }),
+  ) =>
+    selector({
+      settings: { graphicsQuality: hooks.quality, enableShadows: true },
+      adaptiveQualityTier: hooks.adaptiveQualityTier,
+    }),
 }));
 
 type ElementProps = {
@@ -94,6 +103,7 @@ function renderFloor() {
 describe('GeometricBackground', () => {
   beforeEach(() => {
     hooks.quality = 'high';
+    hooks.adaptiveQualityTier = null;
     hooks.layoutEffects.length = 0;
     hooks.cleanups.length = 0;
   });
@@ -166,6 +176,45 @@ describe('GeometricBackground', () => {
     hooks.cleanups.forEach((cleanup) => cleanup());
   });
 
+  it('batches floating neon boxes into one instanced mesh and one line geometry within budget', () => {
+    const { buildings, frame, floating } = renderBackground();
+    const floor = renderFloor();
+
+    const [floatingMesh, floatingEdges] = childElements(floating);
+    expect(floatingMesh.type).toBe('instancedMesh');
+    expect(floatingEdges.type).toBe('lineSegments');
+
+    const [, , floatingCount] = floatingMesh.props.args as [
+      THREE.BoxGeometry,
+      THREE.MeshBasicMaterial,
+      number,
+    ];
+    expect(floatingCount).toBe(40);
+
+    const floatingEdgeGeometry = floatingEdges.props.geometry as THREE.BufferGeometry;
+    expect(floatingEdgeGeometry.getAttribute('position').count).toBe(40 * 24);
+    expect(floatingEdgeGeometry.getAttribute('color').count).toBe(40 * 24);
+
+    // Count draw-call primitives across all static background sections
+    const countPrimitives = (el: ReactElement<ElementProps>): number => {
+      const drawable =
+        el.type === 'mesh' ||
+        el.type === 'instancedMesh' ||
+        el.type === 'lineSegments' ||
+        el.type === 'gridHelper';
+      return (drawable ? 1 : 0) + childElements(el).reduce((sum, c) => sum + countPrimitives(c), 0);
+    };
+
+    const totalDrawCalls =
+      countPrimitives(floor) +
+      countPrimitives(frame) +
+      countPrimitives(buildings) +
+      countPrimitives(floating);
+
+    expect(totalDrawCalls).toBeLessThanOrEqual(GEOMETRIC_BACKGROUND_DRAW_CALL_BUDGET);
+    expect(totalDrawCalls).toBe(10);
+  });
+
   it('disposes every manually created geometry and material on unmount', () => {
     const { buildings, frame, floating } = renderBackground();
     const [meshElement, edgeElement] = childElements(buildings);
@@ -175,16 +224,22 @@ describe('GeometricBackground', () => {
       number,
     ];
     const frameEdges = childElements(frame)[0].props.geometry as THREE.EdgesGeometry;
-    const firstFloatingBox = childElements(floating)[0];
-    const [floatingEdges, floatingMesh] = childElements(firstFloatingBox);
+    const [floatingMesh, floatingEdges] = childElements(floating);
+    const [floatingBoxGeo, floatingBoxMat] = floatingMesh.props.args as [
+      THREE.BoxGeometry,
+      THREE.MeshBasicMaterial,
+      number,
+    ];
     const resources = [
       geometry,
       material,
       edgeElement.props.geometry as THREE.BufferGeometry,
       edgeElement.props.material as THREE.LineBasicMaterial,
       frameEdges,
-      floatingEdges.props.geometry as THREE.EdgesGeometry,
-      floatingMesh.props.geometry as THREE.BoxGeometry,
+      floatingBoxGeo,
+      floatingBoxMat,
+      floatingEdges.props.geometry as THREE.BufferGeometry,
+      floatingEdges.props.material as THREE.LineBasicMaterial,
     ];
     const disposeSpies = resources.map((resource) => vi.spyOn(resource, 'dispose'));
 
@@ -201,6 +256,16 @@ describe('GeometricBackground', () => {
 
     expect(material.type).toBe('meshStandardMaterial');
     expect(material.props.color).toBe('#101010');
+  });
+
+  it('disables the reflector when auto quality is downgraded by adaptiveQualityTier', () => {
+    hooks.quality = 'auto';
+    hooks.adaptiveQualityTier = 'medium';
+    const floor = renderFloor();
+    const mesh = childElements(floor)[0];
+    const material = childElements(mesh)[1];
+
+    expect(material.type).toBe('meshStandardMaterial');
   });
 
   it('uses a reduced-resolution reflector only on high quality', () => {

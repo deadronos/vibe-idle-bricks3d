@@ -45,7 +45,10 @@ export function BricksInstanced({ bricks }: BricksInstancedProps) {
   const { setMeshRef, handlePointerMove, handlePointerOut, handleClick } =
     useInstancedBricks(bricks);
   const settings = useGameStore((state) => state.settings);
-  const { computedQuality } = getRenderingOptions(settings);
+  const adaptiveQualityTier = useGameStore((state) => state.adaptiveQualityTier);
+  const { computedQuality } = getRenderingOptions(settings, {
+    adaptiveQuality: adaptiveQualityTier,
+  });
   const castShadow = computedQuality !== 'low' && !!settings.enableShadows;
   const receiveShadow = computedQuality !== 'low' && !!settings.enableShadows;
 

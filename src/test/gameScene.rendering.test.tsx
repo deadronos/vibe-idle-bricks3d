@@ -13,6 +13,7 @@ const renders = vi.hoisted(() => ({
 
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  useFrame: vi.fn(),
 }));
 
 vi.mock('@react-three/postprocessing', () => ({

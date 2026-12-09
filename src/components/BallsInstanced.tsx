@@ -48,7 +48,11 @@ export function BallsInstanced({
     [balls, source]
   );
   const settings = useGameStore((state) => state.settings);
-  const { computedQuality } = useMemo(() => getRenderingOptions(settings), [settings]);
+  const adaptiveQualityTier = useGameStore((state) => state.adaptiveQualityTier);
+  const { computedQuality } = useMemo(
+    () => getRenderingOptions(settings, { adaptiveQuality: adaptiveQualityTier }),
+    [settings, adaptiveQualityTier]
+  );
   const instanceCapacity = Math.max(maxInstances, MAX_BALL_COUNT);
   const segments =
     geometrySegments ?? (computedQuality === 'high' ? 16 : computedQuality === 'medium' ? 8 : 6);

@@ -12,6 +12,16 @@ const NEON_MAGENTA = '#ff00ff';
 const NEON_PINK = '#ff0080';
 const NEON_BLUE = '#0066ff';
 
+/**
+ * Documented draw-call budget for static/procedural background geometry:
+ * - ReflectiveFloor: 2 (floor mesh + gridHelper)
+ * - CentralNeonFrame: 4 (3 lineSegments + 1 glow mesh)
+ * - BuildingBlocks: 2 (1 instancedMesh + 1 batched lineSegments)
+ * - FloatingNeonBoxes: 2 (1 instancedMesh + 1 batched lineSegments)
+ * Total: 10 draw calls.
+ */
+export const GEOMETRIC_BACKGROUND_DRAW_CALL_BUDGET = 10;
+
 // Dark metallic colors for solid boxes
 const DARK_COLORS = [
   '#1a1a2e',
@@ -266,18 +276,20 @@ function ReflectiveFloor() {
   const { width, depth } = ARENA_SIZE;
   const floorSize = Math.max(width, depth) * 20;
   const settings = useGameStore((state) => state.settings);
-  const { computedQuality } = getRenderingOptions(settings);
-  const isReflective = computedQuality === 'high';
+  const adaptiveQualityTier = useGameStore((state) => state.adaptiveQualityTier);
+  const { reflectorEnabled, reflectorResolution, reflectorBlur } = getRenderingOptions(settings, {
+    adaptiveQuality: adaptiveQualityTier,
+  });
 
   return (
     <group position={[0, -15, -depth]}>
       {/* Main reflective floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[floorSize, floorSize]} />
-        {isReflective ? (
+        {reflectorEnabled ? (
           <MeshReflectorMaterial
-            blur={[300, 100]}
-            resolution={512}
+            blur={reflectorBlur}
+            resolution={reflectorResolution}
             mixBlur={1}
             mixStrength={80}
             roughness={0.1} // Very smooth, wet look
@@ -349,9 +361,10 @@ function NeonLighting() {
   );
 }
 
-// Floating neon wireframe boxes
+// Floating neon wireframe boxes batched into 1 instancedMesh + 1 lineSegments (2 draw calls)
 function FloatingNeonBoxes() {
   const { depth } = ARENA_SIZE;
+  const meshRef = useRef<THREE.InstancedMesh>(null);
 
   const boxes = useMemo(() => {
     const random = seededRandom(555);
@@ -377,35 +390,104 @@ function FloatingNeonBoxes() {
   }, [depth]);
 
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const edgesGeometry = useMemo(() => new THREE.EdgesGeometry(geometry), [geometry]);
+  const material = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0.05,
+        toneMapped: false,
+      }),
+    []
+  );
+  const edgeMaterial = useMemo(
+    () => new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false }),
+    []
+  );
+
+  const boxMatrices = useMemo(() => {
+    const position = new THREE.Vector3();
+    const euler = new THREE.Euler();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+
+    return boxes.map((box) => {
+      const matrix = new THREE.Matrix4();
+      position.set(...box.position);
+      euler.set(...box.rotation);
+      quaternion.setFromEuler(euler);
+      scale.set(...box.scale);
+      matrix.compose(position, quaternion, scale);
+      return matrix;
+    });
+  }, [boxes]);
+
+  const edgeGeometry = useMemo(() => {
+    const unitEdges = new THREE.EdgesGeometry(geometry);
+    const sourcePositions = unitEdges.getAttribute('position');
+    const positions = new Float32Array(boxes.length * sourcePositions.count * 3);
+    const colors = new Float32Array(positions.length);
+    const vertexVec = new THREE.Vector3();
+    const color = new THREE.Color();
+    let offset = 0;
+
+    boxes.forEach((box, index) => {
+      const matrix = boxMatrices[index];
+      color.set(box.color);
+      for (let vertex = 0; vertex < sourcePositions.count; vertex++) {
+        vertexVec
+          .set(
+            sourcePositions.getX(vertex),
+            sourcePositions.getY(vertex),
+            sourcePositions.getZ(vertex)
+          )
+          .applyMatrix4(matrix);
+        positions[offset] = vertexVec.x;
+        colors[offset++] = color.r;
+        positions[offset] = vertexVec.y;
+        colors[offset++] = color.g;
+        positions[offset] = vertexVec.z;
+        colors[offset++] = color.b;
+      }
+    });
+
+    unitEdges.dispose();
+    const batchedEdges = new THREE.BufferGeometry();
+    batchedEdges.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    batchedEdges.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    batchedEdges.computeBoundingSphere();
+    return batchedEdges;
+  }, [boxes, boxMatrices, geometry]);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const color = new THREE.Color();
+    mesh.count = boxes.length;
+    boxes.forEach((box, index) => {
+      mesh.setMatrixAt(index, boxMatrices[index]);
+      mesh.setColorAt(index, color.set(box.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [boxes, boxMatrices]);
 
   useEffect(
     () => () => {
-      edgesGeometry.dispose();
+      edgeGeometry.dispose();
+      edgeMaterial.dispose();
+      material.dispose();
       geometry.dispose();
     },
-    [edgesGeometry, geometry]
+    [edgeGeometry, edgeMaterial, material, geometry]
   );
 
   return (
-    <group>
-      {boxes.map((box, i) => (
-        <group
-          key={`neon-box-${i}`}
-          position={box.position}
-          rotation={box.rotation}
-          scale={box.scale}
-        >
-          <lineSegments geometry={edgesGeometry}>
-            <lineBasicMaterial color={box.color} toneMapped={false} />
-          </lineSegments>
-          {/* Inner glow */}
-          <mesh geometry={geometry}>
-            <meshBasicMaterial color={box.color} transparent opacity={0.05} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    <>
+      <instancedMesh ref={meshRef} args={[geometry, material, boxes.length]} />
+      <lineSegments geometry={edgeGeometry} material={edgeMaterial} />
+    </>
   );
 }
 
