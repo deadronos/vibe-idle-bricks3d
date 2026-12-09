@@ -161,6 +161,8 @@ export interface GameEntitiesState {
   targetedBrickId?: string | null;
   /** Ephemeral ARIA announcement for keyboard brick targeting and tapping. */
   tapAnnouncement?: string | null;
+  /** Runtime adaptive quality tier override when graphicsQuality is 'auto'. Not persisted. */
+  adaptiveQualityTier?: 'low' | 'medium' | 'high' | null;
   // Rapier runtime control
   useRapierPhysics?: boolean;
   rapierActive?: boolean;
@@ -215,6 +217,7 @@ export interface GameActions {
   forceProcessAllQueuedBalls: () => void;
   toggleSetting: (key: keyof GameSettings) => void;
   setGraphicsQuality?: (value: 'auto' | 'low' | 'medium' | 'high') => void;
+  setAdaptiveQualityTier?: (tier: 'low' | 'medium' | 'high' | null) => void;
   setSoundVolume?: (value: number) => void;
   setEffectsIntensity?: (value: number) => void;
   announce?: (msg: string) => void;

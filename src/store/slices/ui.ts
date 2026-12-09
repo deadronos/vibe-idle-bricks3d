@@ -1,5 +1,10 @@
 import type { Brick, GameActions, GameDataState, GameEntitiesState, GameSettings } from '../types';
 import type { GameStoreSlice } from './types';
+import {
+  detectDeviceProfile,
+  selectAutoQualityTier,
+  type DeviceProfile,
+} from '../../utils/deviceProfile';
 
 /**
  * Graphics quality presets.
@@ -38,6 +43,7 @@ type UiActions = Pick<
   | 'togglePause'
   | 'toggleSetting'
   | 'setGraphicsQuality'
+  | 'setAdaptiveQualityTier'
   | 'setSoundVolume'
   | 'setEffectsIntensity'
   | 'announce'
@@ -64,6 +70,7 @@ type UiState = Pick<
   | 'buyMultiplier'
   | 'targetedBrickId'
   | 'tapAnnouncement'
+  | 'adaptiveQualityTier'
 > &
   Pick<GameDataState, 'latestAnnouncement'>;
 
@@ -83,43 +90,6 @@ export function resolveTargetBrick(
 }
 
 /**
- * Represents the capabilities and characteristics of the user's device.
- */
-type DeviceProfile = {
-  /** Approximate amount of device memory in gigabytes. */
-  deviceMemory?: number;
-  /** Number of logical processors available to run threads on the user's computer. */
-  hardwareConcurrency?: number;
-  /** Whether the user has requested the system to minimize the amount of non-essential motion. */
-  prefersReducedMotion: boolean;
-  /** Whether the screen width is considered small (<= 768px). */
-  smallScreen: boolean;
-};
-
-/**
- * Detects the device's capabilities to determine appropriate graphics settings.
- *
- * @returns {DeviceProfile} An object containing device capabilities.
- */
-const detectDeviceProfile = (): DeviceProfile => {
-  const isBrowser = typeof window !== 'undefined' && typeof navigator !== 'undefined';
-  const nav = isBrowser ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
-  const deviceMemory = isBrowser ? nav?.deviceMemory : undefined;
-  const hardwareConcurrency = isBrowser ? navigator.hardwareConcurrency : undefined;
-  const prefersReducedMotion = isBrowser
-    ? !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    : false;
-  const smallScreen = isBrowser ? window.innerWidth <= 768 : false;
-
-  return {
-    deviceMemory,
-    hardwareConcurrency,
-    prefersReducedMotion,
-    smallScreen,
-  };
-};
-
-/**
  * Computes the graphics settings based on the selected quality level and device profile.
  *
  * @param {GraphicsQuality} quality - The desired graphics quality level.
@@ -133,7 +103,9 @@ export const computeGraphicsSettings = (
   GameSettings,
   'enableBloom' | 'enableShadows' | 'enableParticles' | 'enableFullRigidPhysics'
 > => {
-  if (quality === 'low') {
+  const effectiveQuality = quality === 'auto' ? selectAutoQualityTier(profile) : quality;
+
+  if (effectiveQuality === 'low') {
     return {
       enableBloom: false,
       enableShadows: false,
@@ -142,16 +114,7 @@ export const computeGraphicsSettings = (
     };
   }
 
-  if (quality === 'medium') {
-    return {
-      enableBloom: true,
-      enableShadows: true,
-      enableParticles: false,
-      enableFullRigidPhysics: true,
-    };
-  }
-
-  if (quality === 'high') {
+  if (effectiveQuality === 'medium') {
     return {
       enableBloom: true,
       enableShadows: true,
@@ -160,26 +123,12 @@ export const computeGraphicsSettings = (
     };
   }
 
-  const lowPowerDevice = Boolean(
-    (profile.deviceMemory && profile.deviceMemory <= 2) ||
-    (profile.hardwareConcurrency && profile.hardwareConcurrency <= 2) ||
-    profile.prefersReducedMotion ||
-    profile.smallScreen
-  );
-
-  return lowPowerDevice
-    ? {
-        enableBloom: false,
-        enableShadows: false,
-        enableParticles: false,
-        enableFullRigidPhysics: false,
-      }
-    : {
-        enableBloom: true,
-        enableShadows: true,
-        enableParticles: true,
-        enableFullRigidPhysics: true,
-      };
+  return {
+    enableBloom: true,
+    enableShadows: true,
+    enableParticles: true,
+    enableFullRigidPhysics: true,
+  };
 };
 
 /** Duration in milliseconds before an announcement is cleared. */
@@ -206,6 +155,7 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => 
     buyMultiplier: 1,
     targetedBrickId: null,
     tapAnnouncement: null,
+    adaptiveQualityTier: null,
 
     togglePause: () =>
       set((state) => ({
@@ -241,6 +191,9 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => 
         };
       }),
 
+    setAdaptiveQualityTier: (tier) =>
+      set((state) => (state.adaptiveQualityTier === tier ? state : { adaptiveQualityTier: tier })),
+
     setGraphicsQuality: (value) =>
       set((state) => {
         const profile = detectDeviceProfile();
@@ -254,6 +207,7 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => 
         const enabled = Boolean(nextSettings.enableFullRigidPhysics);
         return {
           settings: nextSettings,
+          adaptiveQualityTier: null,
           useRapierPhysics: enabled,
           ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
         };
