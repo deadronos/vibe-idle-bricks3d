@@ -119,8 +119,9 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
     buyMultiplier: 1,
     targetedBrickId: null,
     tapAnnouncement: null,
-    useRapierPhysics: true,
+    useRapierPhysics: Boolean(settings.enableFullRigidPhysics),
     rapierActive: false,
+    rapierLoading: false,
     rapierInitError: null,
     latestAnnouncement: null,
   };

@@ -837,6 +837,74 @@ button:focus,
   color: #ff7b72;
 }
 
+/* Rapier physics status & banner */
+.physics-status {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.04);
+}
+
+.physics-feedback {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.physics-feedback.loading {
+  color: #79c0ff;
+}
+
+.physics-feedback.active {
+  color: #7ee787;
+}
+
+.physics-feedback.idle {
+  color: #aaa;
+}
+
+.physics-feedback.error {
+  color: #ff7b72;
+}
+
+.physics-banner {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(10, 14, 22, 0.92);
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.physics-banner.loading {
+  border: 1px solid rgba(121, 192, 255, 0.45);
+  color: #79c0ff;
+  pointer-events: none;
+}
+
+.physics-banner.error {
+  border: 1px solid rgba(255, 123, 114, 0.65);
+  color: #ff7b72;
+}
+
+.physics-banner-dismiss {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1;
+}
+
 /* Multiplier Selector */
 .multiplier-selector {
   display: flex;

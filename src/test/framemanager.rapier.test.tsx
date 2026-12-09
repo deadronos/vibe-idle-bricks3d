@@ -196,7 +196,7 @@ describe('FrameManager Rapier lifecycle', () => {
 
   it('owns brick sync and clears registrations across runtime toggles', async () => {
     render(<FrameManager />);
-    expect(mocks.destroy).toHaveBeenCalledOnce();
+    expect(mocks.destroy).not.toHaveBeenCalled();
     act(() => useGameStore.setState({ useRapierPhysics: true }));
 
     await stepFrame();
@@ -208,7 +208,7 @@ describe('FrameManager Rapier lifecycle', () => {
     expect(mocks.world.addBall).toHaveBeenCalledOnce();
 
     act(() => useGameStore.setState({ useRapierPhysics: false }));
-    expect(mocks.destroy).toHaveBeenCalledTimes(2);
+    expect(mocks.destroy).toHaveBeenCalledTimes(1);
     expect(mocks.currentWorld).toBeNull();
     expect(useGameStore.getState().rapierActive).toBe(false);
 
@@ -271,7 +271,7 @@ describe('FrameManager Rapier lifecycle', () => {
     });
     mocks.init.mockReturnValueOnce(pendingInit);
     render(<FrameManager />);
-    expect(mocks.destroy).toHaveBeenCalledOnce();
+    expect(mocks.destroy).not.toHaveBeenCalled();
     act(() => useGameStore.setState({ useRapierPhysics: true }));
 
     await stepFrame();
@@ -279,14 +279,14 @@ describe('FrameManager Rapier lifecycle', () => {
     expect(mocks.init).toHaveBeenCalledOnce();
 
     act(() => useGameStore.setState({ useRapierPhysics: false }));
-    expect(mocks.destroy).toHaveBeenCalledTimes(2);
+    expect(mocks.destroy).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       mocks.currentWorld = mocks.world;
       resolveInit(mocks.world);
       await pendingInit;
     });
-    await waitFor(() => expect(mocks.destroy).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(mocks.destroy).toHaveBeenCalledTimes(2));
 
     expect(mocks.currentWorld).toBeNull();
     expect(mocks.world.addBrick).not.toHaveBeenCalled();

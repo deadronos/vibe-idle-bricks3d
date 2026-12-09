@@ -160,6 +160,7 @@ export interface GameEntitiesState {
   // Rapier runtime control
   useRapierPhysics?: boolean;
   rapierActive?: boolean;
+  rapierLoading?: boolean;
   rapierInitError?: string | null;
 }
 
@@ -229,6 +230,7 @@ export interface GameActions {
   // Rapier control APIs (runtime)
   setUseRapierPhysics?: (enabled: boolean) => void;
   setRapierActive?: (active: boolean) => void;
+  setRapierLoading?: (loading: boolean) => void;
   setRapierInitError?: (msg: string | null) => void;
   applyHits: (
     hits: Array<{ brickId: string; damage: number; critical?: boolean; ballType?: BallType }>

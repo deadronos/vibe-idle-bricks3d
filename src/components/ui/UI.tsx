@@ -76,6 +76,11 @@ export function UI() {
   }, [showToast, unlockedAchievements]);
 
   const latestAnnouncement = useGameStore((state) => state.latestAnnouncement);
+  const useRapierPhysics = useGameStore((state) => state.useRapierPhysics ?? false);
+  const rapierActive = useGameStore((state) => state.rapierActive ?? false);
+  const rapierLoading = useGameStore((state) => state.rapierLoading ?? false);
+  const rapierInitError = useGameStore((state) => state.rapierInitError ?? null);
+  const setRapierInitError = useGameStore((state) => state.setRapierInitError);
   React.useEffect(() => {
     if (latestAnnouncement) {
       if (shownAnnouncement.current !== latestAnnouncement) {
@@ -104,6 +109,26 @@ export function UI() {
           <Toast key={toast.id} {...toast} onDismiss={dismissToast} />
         ))}
       </div>
+
+      {rapierInitError ? (
+        <div className="physics-banner error" role="alert">
+          <span>Rapier physics failed to load ({rapierInitError}). Using fallback physics.</span>
+          <button
+            type="button"
+            className="physics-banner-dismiss"
+            aria-label="Dismiss physics error"
+            onClick={() => setRapierInitError?.(null)}
+          >
+            ✕
+          </button>
+        </div>
+      ) : (
+        (rapierLoading || (useRapierPhysics && !rapierActive)) && (
+          <div className="physics-banner loading" role="status">
+            <span>Loading Rapier physics…</span>
+          </div>
+        )
+      )}
 
       <PerfOverlay enabled={showPerfOverlay} />
       <ComboDisplay />

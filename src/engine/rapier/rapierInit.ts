@@ -71,9 +71,9 @@ export async function initRapier(): Promise<RapierModule> {
           globalProc.process.versions.node
         ) {
           // node environment — use createRequire to resolve the package-relative wasm path
-          // Import dynamically so bundlers don't try to polyfill it.
-
-          const { createRequire } = await import('module');
+          // Use a non-literal specifier with @vite-ignore so bundlers don't emit a browser external chunk.
+          const nodeModuleSpecifier = 'module';
+          const { createRequire } = await import(/* @vite-ignore */ nodeModuleSpecifier);
           const req = createRequire(import.meta.url);
           maybe = await initFn({
             locateFile: (f: string) => req.resolve(`@dimforge/rapier3d-compat/${f}`),

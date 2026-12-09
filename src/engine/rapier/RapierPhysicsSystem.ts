@@ -32,7 +32,11 @@ export const RapierPhysicsSystem = {
         setModule(R);
         setWorld(w);
         try {
-          useGameStore.setState({ rapierActive: true, rapierInitError: null });
+          useGameStore.setState({
+            rapierActive: true,
+            rapierLoading: false,
+            rapierInitError: null,
+          });
         } catch (e) {
           console.warn('[RapierPhysicsSystem] init setState error', e);
         }
@@ -43,6 +47,7 @@ export const RapierPhysicsSystem = {
           useGameStore.setState({
             useRapierPhysics: false,
             rapierActive: false,
+            rapierLoading: false,
             rapierInitError: msg,
           });
         } catch (e) {
@@ -56,6 +61,7 @@ export const RapierPhysicsSystem = {
         useGameStore.setState({
           useRapierPhysics: false,
           rapierActive: false,
+          rapierLoading: false,
           rapierInitError: msg,
         });
       } catch (e) {
@@ -97,7 +103,7 @@ export const RapierPhysicsSystem = {
         console.warn('[RapierPhysicsSystem] destroy resetRapier error', e);
       }
       try {
-        useGameStore.setState({ rapierActive: false });
+        useGameStore.setState({ rapierActive: false, rapierLoading: false });
       } catch (e) {
         console.warn('[RapierPhysicsSystem] destroy setState error', e);
       }
