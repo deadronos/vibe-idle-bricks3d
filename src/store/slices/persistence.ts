@@ -117,6 +117,8 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
     lastBallSpawnTime: 0,
     lastSaveTime: Date.now(),
     buyMultiplier: 1,
+    targetedBrickId: null,
+    tapAnnouncement: null,
     useRapierPhysics: Boolean(settings.enableFullRigidPhysics),
     rapierActive: false,
     rapierLoading: false,

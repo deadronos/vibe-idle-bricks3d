@@ -39,6 +39,7 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     meshRefs.current[type] = mesh;
   }, []);
   const hoveredBrickIdRef = useRef<string | null>(null);
+  const targetedBrickId = useGameStore((state) => state.targetedBrickId ?? null);
 
   // Maintain stable id -> index mappings to avoid depending on bricks array in callbacks
   const idToIndexRef = useRef<Map<string, number>>(new Map());
@@ -71,9 +72,9 @@ export const useInstancedBricks = (bricks: Brick[]) => {
     const brick = bricks[brickIndex];
     const typeIndex = typeIndicesRef.current[brick.type].get(hoveredId);
     if (typeIndex !== undefined) {
-      applyInstanceColor(typeIndex, brick, false);
+      applyInstanceColor(typeIndex, brick, targetedBrickId === hoveredId);
     }
-  }, [applyInstanceColor, bricks]);
+  }, [applyInstanceColor, bricks, targetedBrickId]);
 
   useLayoutEffect(() => {
     // Update the id -> index maps for stable O(1) lookups
@@ -101,7 +102,12 @@ export const useInstancedBricks = (bricks: Brick[]) => {
         tempObject.updateMatrix();
         mesh.setMatrixAt(index, tempObject.matrix);
 
-        tempColor.set(getDamageColor(brick, false));
+        tempColor.set(
+          getDamageColor(
+            brick,
+            hoveredBrickIdRef.current === brick.id || targetedBrickId === brick.id
+          )
+        );
         mesh.setColorAt(index, tempColor);
       });
 
@@ -110,7 +116,7 @@ export const useInstancedBricks = (bricks: Brick[]) => {
         mesh.instanceColor.needsUpdate = true;
       }
     });
-  }, [bricks]);
+  }, [bricks, targetedBrickId]);
 
   useLayoutEffect(() => {
     const hoveredId = hoveredBrickIdRef.current;
@@ -128,6 +134,17 @@ export const useInstancedBricks = (bricks: Brick[]) => {
       applyInstanceColor(typeIndex, brick, true);
     }
   }, [applyInstanceColor, bricks]);
+
+  useLayoutEffect(() => {
+    BRICK_TYPES.forEach((type) => {
+      const typeBricks = bricksByTypeRef.current[type];
+      typeBricks.forEach((brick, index) => {
+        const isHighlighted =
+          hoveredBrickIdRef.current === brick.id || targetedBrickId === brick.id;
+        applyInstanceColor(index, brick, isHighlighted);
+      });
+    });
+  }, [applyInstanceColor, targetedBrickId]);
 
   useFrame(({ clock }) => {
     const time = clock.getElapsedTime();

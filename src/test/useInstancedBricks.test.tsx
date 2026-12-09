@@ -21,7 +21,10 @@ import { getDamageColor } from '../components/bricks/utils';
 const frame = vi.hoisted(() => ({
   current: undefined as ((state: { clock: { getElapsedTime: () => number } }) => void) | undefined,
 }));
-const graphics = vi.hoisted(() => ({ quality: 'medium' as 'low' | 'medium' }));
+const graphics = vi.hoisted(() => ({
+  quality: 'medium' as 'low' | 'medium',
+  targetedBrickId: null as string | null,
+}));
 
 vi.mock('@react-three/fiber', () => ({
   useFrame: (callback: (state: { clock: { getElapsedTime: () => number } }) => void) => {
@@ -33,8 +36,13 @@ vi.mock('../store/gameStore', () => ({
   useGameStore: (
     selector: (state: {
       settings: { graphicsQuality: 'low' | 'medium'; enableShadows: boolean };
+      targetedBrickId: string | null;
     }) => unknown
-  ) => selector({ settings: { graphicsQuality: graphics.quality, enableShadows: true } }),
+  ) =>
+    selector({
+      settings: { graphicsQuality: graphics.quality, enableShadows: true },
+      targetedBrickId: graphics.targetedBrickId,
+    }),
 }));
 
 const TYPE_COLORS: Record<BrickType, string> = {
@@ -90,6 +98,7 @@ const getScale = (mesh: InstancedMesh, index: number) => {
 beforeEach(() => {
   frame.current = undefined;
   graphics.quality = 'medium';
+  graphics.targetedBrickId = null;
 });
 
 afterEach(() => {
@@ -291,5 +300,26 @@ describe('BricksInstanced', () => {
       expect(mesh.props.children[1].type).toBe('meshBasicMaterial');
       expect(mesh.props.children[1].props.color).toBe('white');
     });
+  });
+
+  it('highlights the keyboard-targeted brick instance and clears when target changes', () => {
+    const bricks = [makeBrick('n1', 'normal'), makeBrick('n2', 'normal')];
+    const hook = renderBrickHook(bricks);
+    const normalMesh = hook.result.current.meshRefs.current.normal!;
+
+    expect(getColor(normalMesh, 0).getHexString()).toBe(new Color('#123456').getHexString());
+    expect(getColor(normalMesh, 1).getHexString()).toBe(new Color('#123456').getHexString());
+
+    graphics.targetedBrickId = 'n2';
+    hook.rerender({ currentBricks: [...bricks] });
+
+    expect(getColor(normalMesh, 0).getHexString()).toBe(new Color('#123456').getHexString());
+    expect(getColor(normalMesh, 1).getHexString()).toBe('ffffff');
+
+    graphics.targetedBrickId = 'n1';
+    hook.rerender({ currentBricks: [...bricks] });
+
+    expect(getColor(normalMesh, 0).getHexString()).toBe('ffffff');
+    expect(getColor(normalMesh, 1).getHexString()).toBe(new Color('#123456').getHexString());
   });
 });
