@@ -121,6 +121,7 @@ export interface GameDataState {
   settings: GameSettings;
   // Prestige system
   vibeCrystals: number;
+  totalVibeCrystalsEarned: number;
   prestigeLevel: number;
   prestigeMultiplier: number;
   /** Permanent perks purchased with Vibe Crystals. */

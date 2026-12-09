@@ -223,6 +223,24 @@ describe('hits slice', () => {
 
       expect(effectBus.emit).toHaveBeenCalledWith({ type: 'wave_clear', amount: 2 });
       expect(state.wave).toBe(2);
+      expect(state.score).toBe(140); // 100 + floor(20 * 2 * 1)
+    });
+
+    it('applies prestigeMultiplier to wave-clear score rewards', () => {
+      const state = createState({
+        wave: 1,
+        maxWaveReached: 1,
+        score: 100,
+        prestigeMultiplier: 2.25,
+      });
+      mockSet.mockImplementation((fn: Parameters<StoreApi<GameState>['setState']>[0]) => {
+        if (typeof fn === 'function') Object.assign(state, fn(state));
+      });
+
+      slice.regenerateBricks();
+
+      expect(state.wave).toBe(2);
+      expect(state.score).toBe(190); // 100 + floor(20 * 2 * 2.25)
     });
   });
 });

@@ -139,6 +139,7 @@ const isValidPersistedState = (s: Partial<GameState>): boolean => {
     !isValidAchievements(s.unlockedAchievements) ||
     !isValidSettings(s.settings) ||
     !isOptionalNumber(s.vibeCrystals, 0) ||
+    !isOptionalNumber(s.totalVibeCrystalsEarned, 0) ||
     !isOptionalInteger(s.prestigeLevel, 0) ||
     !isOptionalNumber(s.prestigeMultiplier, 1) ||
     !isValidSaveTimestamp(s.lastSaveTime)
@@ -166,6 +167,7 @@ const isDefaultState = (s: Partial<GameState>): boolean =>
   isDefaultArray(s.unlockedAchievements, []) &&
   isDefaultRecord(s.settings, getDefaultSettings()) &&
   isDefaultValue(s.vibeCrystals, 0) &&
+  isDefaultValue(s.totalVibeCrystalsEarned, 0) &&
   isDefaultValue(s.prestigeLevel, 0) &&
   isDefaultValue(s.prestigeMultiplier, 1);
 

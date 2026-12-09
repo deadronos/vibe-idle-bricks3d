@@ -160,6 +160,9 @@ export const computeGraphicsSettings = (
       };
 };
 
+/** Duration in milliseconds before an announcement is cleared. */
+const ANNOUNCEMENT_DURATION_MS = 4000;
+
 /**
  * Creates the UI slice of the game store.
  * Manages pause state, settings, announcements, and physics engine state.
@@ -167,96 +170,109 @@ export const computeGraphicsSettings = (
  * @param {Function} set - The Zustand set function.
  * @returns {UiActions & UiState} The UI slice state and actions.
  */
-export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
-  isPaused: false,
-  useRapierPhysics: Boolean(computeGraphicsSettings('auto').enableFullRigidPhysics),
-  rapierActive: false,
-  rapierLoading: false,
-  rapierInitError: null,
-  latestAnnouncement: null,
-  buyMultiplier: 1,
+export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => {
+  let announcementTimer: ReturnType<typeof setTimeout> | null = null;
+  let announcementToken = 0;
 
-  togglePause: () =>
-    set((state) => ({
-      isPaused: !state.isPaused,
-    })),
+  return {
+    isPaused: false,
+    useRapierPhysics: Boolean(computeGraphicsSettings('auto').enableFullRigidPhysics),
+    rapierActive: false,
+    rapierLoading: false,
+    rapierInitError: null,
+    latestAnnouncement: null,
+    buyMultiplier: 1,
 
-  toggleSetting: (key) =>
-    set((state) => {
-      // Runtime guard: only toggle boolean settings
-      if (!BOOLEAN_SETTING_KEYS.has(key)) {
-        console.warn(`toggleSetting: "${key}" is not a toggleable boolean setting`);
-        return {};
-      }
+    togglePause: () =>
+      set((state) => ({
+        isPaused: !state.isPaused,
+      })),
 
-      const settingKey = key as BooleanSettingKeys;
-      const current = state.settings[settingKey] ?? false;
-      const nextSettings: GameSettings = {
-        ...state.settings,
-        [settingKey]: !current,
-      };
+    toggleSetting: (key) =>
+      set((state) => {
+        // Runtime guard: only toggle boolean settings
+        if (!BOOLEAN_SETTING_KEYS.has(key)) {
+          console.warn(`toggleSetting: "${key}" is not a toggleable boolean setting`);
+          return {};
+        }
 
-      if (settingKey === 'enableFullRigidPhysics') {
+        const settingKey = key as BooleanSettingKeys;
+        const current = state.settings[settingKey] ?? false;
+        const nextSettings: GameSettings = {
+          ...state.settings,
+          [settingKey]: !current,
+        };
+
+        if (settingKey === 'enableFullRigidPhysics') {
+          const enabled = Boolean(nextSettings.enableFullRigidPhysics);
+          return {
+            settings: nextSettings,
+            useRapierPhysics: enabled,
+            ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
+          };
+        }
+
+        return {
+          settings: nextSettings,
+        };
+      }),
+
+    setGraphicsQuality: (value) =>
+      set((state) => {
+        const profile = detectDeviceProfile();
+        const nextSettingsPartial = computeGraphicsSettings(value, profile);
+        const nextSettings: GameSettings = {
+          ...state.settings,
+          ...nextSettingsPartial,
+          graphicsQuality: value,
+        };
+
         const enabled = Boolean(nextSettings.enableFullRigidPhysics);
         return {
           settings: nextSettings,
           useRapierPhysics: enabled,
           ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
         };
+      }),
+
+    announce: (msg: string) => {
+      if (announcementTimer !== null) {
+        clearTimeout(announcementTimer);
+        announcementTimer = null;
       }
 
-      return {
-        settings: nextSettings,
-      };
-    }),
+      const token = ++announcementToken;
+      set(() => ({ latestAnnouncement: msg }));
 
-  setGraphicsQuality: (value) =>
-    set((state) => {
-      const profile = detectDeviceProfile();
-      const nextSettingsPartial = computeGraphicsSettings(value, profile);
-      const nextSettings: GameSettings = {
-        ...state.settings,
-        ...nextSettingsPartial,
-        graphicsQuality: value,
-      };
+      announcementTimer = setTimeout(() => {
+        if (announcementToken !== token) return;
+        announcementTimer = null;
 
-      const enabled = Boolean(nextSettings.enableFullRigidPhysics);
-      return {
-        settings: nextSettings,
-        useRapierPhysics: enabled,
-        ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
-      };
-    }),
-
-  announce: (msg: string) =>
-    set(() => {
-      const next = { latestAnnouncement: msg };
-      setTimeout(() => {
         try {
-          set(() => ({ latestAnnouncement: null }));
+          set((state) => (state.latestAnnouncement === msg ? { latestAnnouncement: null } : {}));
         } catch {
           // ignore
         }
-      }, 4000);
-      return next;
-    }),
+      }, ANNOUNCEMENT_DURATION_MS);
+    },
 
-  setUseRapierPhysics: (enabled) =>
-    set(() => ({
-      useRapierPhysics: enabled,
-      ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
-    })),
-  setRapierActive: (active) =>
-    set((state) => ({
-      rapierActive: active,
-      rapierLoading: active ? false : state.rapierLoading,
-      rapierInitError: active ? null : state.rapierInitError,
-    })),
-  setRapierLoading: (loading) => set(() => ({ rapierLoading: loading })),
-  setRapierInitError: (msg) =>
-    set(() => ({
-      rapierInitError: msg,
-      ...(msg ? { rapierLoading: false } : {}),
-    })),
-  setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
-});
+    setUseRapierPhysics: (enabled) =>
+      set(() => ({
+        useRapierPhysics: enabled,
+        ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
+      })),
+    setRapierActive: (active) =>
+      set((state) => ({
+        rapierActive: active,
+        rapierLoading: active ? false : state.rapierLoading,
+        rapierInitError: active ? null : state.rapierInitError,
+      })),
+    setRapierLoading: (loading) => set(() => ({ rapierLoading: loading })),
+    setRapierInitError: (msg) =>
+      set(() => ({
+        rapierInitError: msg,
+        ...(msg ? { rapierLoading: false } : {}),
+      })),
+    setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
+  };
+};

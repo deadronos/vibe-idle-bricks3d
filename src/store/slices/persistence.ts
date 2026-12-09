@@ -52,6 +52,7 @@ type PersistedState = Pick<
   | 'unlockedAchievements'
   | 'settings'
   | 'vibeCrystals'
+  | 'totalVibeCrystalsEarned'
   | 'prestigeLevel'
   | 'prestigeMultiplier'
   | 'lastSaveTime'
@@ -91,6 +92,7 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
     unlockedAchievements: [],
     settings,
     vibeCrystals: 0,
+    totalVibeCrystalsEarned: 0,
     isRehydrated: false,
     prestigeLevel: 0,
     prestigeMultiplier: 1,
@@ -166,6 +168,7 @@ export const createPersistOptions = (
       unlockedAchievements: state.unlockedAchievements,
       settings: state.settings,
       vibeCrystals: state.vibeCrystals,
+      totalVibeCrystalsEarned: state.totalVibeCrystalsEarned,
       prestigeLevel: state.prestigeLevel,
       prestigeMultiplier: state.prestigeMultiplier,
       lastSaveTime: Date.now(),

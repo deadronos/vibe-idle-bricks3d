@@ -8,10 +8,13 @@ import {
   MAX_BALL_COUNT,
   MAX_BALL_SPEED,
   MAX_CRIT_CHANCE,
+  PRESTIGE_CRYSTAL_BONUS,
 } from '../constants';
 import { getUnlockedBallTypes } from '../createInitials';
 import {
+  calculatePrestigeMultiplier,
   createDefaultPrestigePerks,
+  getTotalPrestigePerkCost,
   normalizePrestigePerks,
   type PrestigePerkLevels,
 } from '../prestigePerks';
@@ -48,6 +51,7 @@ type RehydrateFields =
   | 'unlockedAchievements'
   | 'settings'
   | 'vibeCrystals'
+  | 'totalVibeCrystalsEarned'
   | 'prestigeLevel'
   | 'prestigeMultiplier'
   | 'lastSaveTime';
@@ -248,12 +252,38 @@ export const normalizeRehydrateState = (
     0,
     Number.MAX_SAFE_INTEGER
   );
-  const prestigeMultiplier = finiteNumber(
+  const persistedMultiplier = finiteNumber(
     persisted.prestigeMultiplier,
     finiteNumber(currentState.prestigeMultiplier, 1, 1, Number.MAX_SAFE_INTEGER),
     1,
     Number.MAX_SAFE_INTEGER
   );
+  // Migrate legacy saves that only stored remaining vibeCrystals by adding crystals spent on perks.
+  const spentOnPerks = getTotalPrestigePerkCost(prestigePerks);
+  const impliedFromMultiplier = Math.round(
+    Math.max(0, (persistedMultiplier - 1) / PRESTIGE_CRYSTAL_BONUS)
+  );
+  const fallbackTotalEarned = Math.max(
+    integer(currentState.totalVibeCrystalsEarned, 0, 0, Number.MAX_SAFE_INTEGER),
+    vibeCrystals + spentOnPerks,
+    impliedFromMultiplier
+  );
+  const totalVibeCrystalsEarned =
+    persisted.totalVibeCrystalsEarned !== undefined
+      ? Math.max(
+          integer(
+            persisted.totalVibeCrystalsEarned,
+            fallbackTotalEarned,
+            0,
+            Number.MAX_SAFE_INTEGER
+          ),
+          vibeCrystals
+        )
+      : fallbackTotalEarned;
+  const prestigeMultiplier =
+    totalVibeCrystalsEarned > 0
+      ? Math.max(persistedMultiplier, calculatePrestigeMultiplier(totalVibeCrystalsEarned))
+      : persistedMultiplier;
   const lastSaveTime = finiteNumber(
     persisted.lastSaveTime,
     finiteNumber(currentState.lastSaveTime, 0, 0, Number.MAX_SAFE_INTEGER),
@@ -278,6 +308,7 @@ export const normalizeRehydrateState = (
     unlockedAchievements,
     settings: normalizeSettings(persisted.settings, currentSettings(currentState)),
     vibeCrystals,
+    totalVibeCrystalsEarned,
     prestigeLevel,
     prestigeMultiplier,
     lastSaveTime,
