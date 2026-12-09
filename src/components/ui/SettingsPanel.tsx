@@ -287,7 +287,7 @@ export function SettingsPanel({
               aria-valuenow={settings.soundVolume ?? 1}
               aria-valuetext={`${Math.round((settings.soundVolume ?? 1) * 100)}%`}
               disabled={!settings.enableSound}
-              onChange={(e) => setSoundVolume?.(Number(e.target.value))}
+              onChange={(e) => setSoundVolume(Number(e.target.value))}
             />
           </div>
 
@@ -309,7 +309,7 @@ export function SettingsPanel({
               aria-valuemax={1}
               aria-valuenow={settings.effectsIntensity ?? 1}
               aria-valuetext={`${Math.round((settings.effectsIntensity ?? 1) * 100)}%`}
-              onChange={(e) => setEffectsIntensity?.(Number(e.target.value))}
+              onChange={(e) => setEffectsIntensity(Number(e.target.value))}
             />
           </div>
 
@@ -319,7 +319,7 @@ export function SettingsPanel({
               id="graphics-quality"
               value={settings.graphicsQuality || 'auto'}
               onChange={(e) =>
-                setGraphicsQuality?.(e.target.value as 'auto' | 'low' | 'medium' | 'high')
+                setGraphicsQuality(e.target.value as 'auto' | 'low' | 'medium' | 'high')
               }
             >
               <option value="auto">Auto</option>

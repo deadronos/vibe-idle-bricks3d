@@ -117,7 +117,7 @@ export function UI() {
             type="button"
             className="physics-banner-dismiss"
             aria-label="Dismiss physics error"
-            onClick={() => setRapierInitError?.(null)}
+            onClick={() => setRapierInitError(null)}
           >
             ✕
           </button>

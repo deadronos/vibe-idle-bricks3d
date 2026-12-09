@@ -34,15 +34,15 @@ export const useKeyboardShortcuts = () => {
       }
       if (event.code === 'KeyT') {
         event.preventDefault();
-        tapTargetedBrick?.();
+        tapTargetedBrick();
       }
       if (event.code === 'BracketLeft') {
         event.preventDefault();
-        cycleTargetBrick?.(-1);
+        cycleTargetBrick(-1);
       }
       if (event.code === 'BracketRight') {
         event.preventDefault();
-        cycleTargetBrick?.(1);
+        cycleTargetBrick(1);
       }
     };
 

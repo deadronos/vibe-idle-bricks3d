@@ -27,13 +27,13 @@ export function Controls() {
 
   useEffect(() => {
     if (targetedBrickId !== null && targetedBrick?.id !== targetedBrickId) {
-      setTargetedBrickId?.(targetedBrick?.id ?? null);
+      setTargetedBrickId(targetedBrick?.id ?? null);
     }
   }, [setTargetedBrickId, targetedBrick?.id, targetedBrickId]);
 
   const handleControlFocus = () => {
     if (!isPaused && targetedBrick && !targetedBrickId) {
-      setTargetedBrickId?.(targetedBrick.id);
+      setTargetedBrickId(targetedBrick.id);
     }
   };
 
@@ -88,7 +88,7 @@ export function Controls() {
           <button
             type="button"
             className="control-button control-button-icon"
-            onClick={() => cycleTargetBrick?.(-1)}
+            onClick={() => cycleTargetBrick(-1)}
             onFocus={handleControlFocus}
             disabled={cycleDisabled}
             aria-label="Previous brick target"
@@ -99,7 +99,7 @@ export function Controls() {
           <button
             type="button"
             className="control-button control-button-tap"
-            onClick={() => tapTargetedBrick?.()}
+            onClick={() => tapTargetedBrick()}
             onFocus={handleControlFocus}
             disabled={tapDisabled}
             aria-label={tapAriaLabel}
@@ -110,7 +110,7 @@ export function Controls() {
           <button
             type="button"
             className="control-button control-button-icon"
-            onClick={() => cycleTargetBrick?.(1)}
+            onClick={() => cycleTargetBrick(1)}
             onFocus={handleControlFocus}
             disabled={cycleDisabled}
             aria-label="Next brick target"

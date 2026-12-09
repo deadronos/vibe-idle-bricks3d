@@ -12,7 +12,7 @@ describe('setGraphicsQuality action', () => {
   test('setGraphicsQuality low updates settings flags', async () => {
     const before = useGameStore.getState().settings.graphicsQuality;
     expect(before).toBe('auto');
-    useGameStore.getState().setGraphicsQuality?.('low');
+    useGameStore.getState().setGraphicsQuality('low');
     await new Promise((res) => setTimeout(res, 0));
     const after = useGameStore.getState().settings;
     expect(after.graphicsQuality).toBe('low');
@@ -22,7 +22,7 @@ describe('setGraphicsQuality action', () => {
   });
 
   test('setGraphicsQuality high updates settings flags', async () => {
-    useGameStore.getState().setGraphicsQuality?.('high');
+    useGameStore.getState().setGraphicsQuality('high');
     await new Promise((res) => setTimeout(res, 0));
     const after = useGameStore.getState().settings;
     expect(after.graphicsQuality).toBe('high');

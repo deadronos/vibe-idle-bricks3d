@@ -216,19 +216,19 @@ export interface GameActions {
   tryProcessBallSpawnQueue: () => void;
   forceProcessAllQueuedBalls: () => void;
   toggleSetting: (key: keyof GameSettings) => void;
-  setGraphicsQuality?: (value: 'auto' | 'low' | 'medium' | 'high') => void;
-  setAdaptiveQualityTier?: (tier: 'low' | 'medium' | 'high' | null) => void;
-  setSoundVolume?: (value: number) => void;
-  setEffectsIntensity?: (value: number) => void;
-  announce?: (msg: string) => void;
+  setGraphicsQuality: (value: 'auto' | 'low' | 'medium' | 'high') => void;
+  setAdaptiveQualityTier: (tier: 'low' | 'medium' | 'high' | null) => void;
+  setSoundVolume: (value: number) => void;
+  setEffectsIntensity: (value: number) => void;
+  announce: (msg: string) => void;
   /** Sets the multiplier for purchasing multiple upgrades. */
-  setBuyMultiplier?: (multiplier: BuyMultiplier) => void;
+  setBuyMultiplier: (multiplier: BuyMultiplier) => void;
   /** Sets the currently targeted brick ID for keyboard tapping. */
-  setTargetedBrickId?: (id: string | null) => void;
+  setTargetedBrickId: (id: string | null) => void;
   /** Cycles the targeted brick forward (1) or backward (-1). */
-  cycleTargetBrick?: (direction?: 1 | -1) => void;
+  cycleTargetBrick: (direction?: 1 | -1) => void;
   /** Applies click damage to the currently targeted brick. */
-  tapTargetedBrick?: () => void;
+  tapTargetedBrick: () => void;
   // Prestige actions
   performPrestige: () => void;
   getPrestigeReward: () => number;
@@ -237,10 +237,10 @@ export interface GameActions {
   // Combo actions
   resetCombo: () => void;
   // Rapier control APIs (runtime)
-  setUseRapierPhysics?: (enabled: boolean) => void;
-  setRapierActive?: (active: boolean) => void;
-  setRapierLoading?: (loading: boolean) => void;
-  setRapierInitError?: (msg: string | null) => void;
+  setUseRapierPhysics: (enabled: boolean) => void;
+  setRapierActive: (active: boolean) => void;
+  setRapierLoading: (loading: boolean) => void;
+  setRapierInitError: (msg: string | null) => void;
   applyHits: (
     hits: Array<{ brickId: string; damage: number; critical?: boolean; ballType?: BallType }>
   ) => void;

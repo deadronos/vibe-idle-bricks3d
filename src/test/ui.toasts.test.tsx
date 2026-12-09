@@ -115,7 +115,7 @@ describe('toast notifications', () => {
     const message = 'Welcome back! You earned 1,234 points while away.';
 
     act(() => {
-      useGameStore.getState().announce?.(message);
+      useGameStore.getState().announce(message);
     });
 
     expect(within(toastRegion()).getByText(message)).toBeInTheDocument();
@@ -126,8 +126,8 @@ describe('toast notifications', () => {
     const message = 'Welcome back! You earned 50 points while away.';
 
     act(() => {
-      useGameStore.getState().announce?.(message);
-      useGameStore.getState().announce?.(message);
+      useGameStore.getState().announce(message);
+      useGameStore.getState().announce(message);
     });
 
     expect(within(toastRegion()).getAllByText(message)).toHaveLength(1);

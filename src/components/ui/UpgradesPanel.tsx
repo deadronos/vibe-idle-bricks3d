@@ -30,7 +30,7 @@ export function UpgradesPanel() {
           <button
             key={m}
             className={`multiplier-button ${buyMultiplier === m ? 'active' : ''}`}
-            onClick={() => setBuyMultiplier?.(m)}
+            onClick={() => setBuyMultiplier(m)}
             aria-pressed={buyMultiplier === m}
             aria-label={
               m === 'max' ? 'Buy maximum affordable upgrades' : `Buy ${m} upgrades at a time`
