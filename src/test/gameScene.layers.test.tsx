@@ -12,20 +12,21 @@ vi.mock('../components/bricks/BricksInstanced', () => ({
   ),
 }));
 
-const { renderBall } = vi.hoisted(() => ({ renderBall: vi.fn() }));
-
-vi.mock('../components/Ball', () => ({
-  Ball: ({ ball }: { ball: BallType }) => {
-    renderBall(ball);
-    return <div data-testid="ball" data-id={ball.id} />;
-  },
-}));
+const { renderBallsInstanced } = vi.hoisted(() => ({ renderBallsInstanced: vi.fn() }));
 
 vi.mock('../components/BallsInstanced', () => ({
   __esModule: true,
-  default: ({ maxInstances }: { maxInstances: number }) => (
-    <div data-testid="balls-instanced" data-max={maxInstances} />
-  ),
+  default: (props: { maxInstances: number; balls: BallType[]; source?: 'rapier' | 'store' }) => {
+    renderBallsInstanced(props);
+    return (
+      <div
+        data-testid="balls-instanced"
+        data-max={props.maxInstances}
+        data-source={props.source ?? 'rapier'}
+        data-count={props.balls.length}
+      />
+    );
+  },
 }));
 
 describe('BricksLayer', () => {
@@ -75,10 +76,12 @@ describe('BallsLayer', () => {
     useGameStore.setState({ balls: [] });
   });
 
-  it('uses instanced rendering when Rapier is active', () => {
+  it('uses instanced rendering with rapier source when Rapier is active', () => {
     render(<BallsLayer rapierActive computedQuality="medium" />);
 
-    expect(screen.getByTestId('balls-instanced')).toHaveAttribute('data-max', '128');
+    const instanced = screen.getByTestId('balls-instanced');
+    expect(instanced).toHaveAttribute('data-max', '128');
+    expect(instanced).toHaveAttribute('data-source', 'rapier');
   });
 
   it.each([
@@ -92,21 +95,21 @@ describe('BallsLayer', () => {
     expect(screen.getByTestId('balls-instanced')).toHaveAttribute('data-max', String(max));
   });
 
-  it('renders individual balls when Rapier is inactive', () => {
+  it('uses instanced rendering with store source when Rapier is inactive', () => {
     useGameStore.setState({ balls });
 
     render(<BallsLayer rapierActive={false} computedQuality="high" />);
 
-    const rendered = screen.getAllByTestId('ball');
-    expect(rendered).toHaveLength(2);
-    expect(rendered[0]).toHaveAttribute('data-id', 'b1');
-    expect(rendered[1]).toHaveAttribute('data-id', 'b2');
+    const instanced = screen.getByTestId('balls-instanced');
+    expect(instanced).toHaveAttribute('data-max', '256');
+    expect(instanced).toHaveAttribute('data-source', 'store');
+    expect(instanced).toHaveAttribute('data-count', '2');
   });
 
   it('does not re-render balls for frame position or velocity updates', () => {
     useGameStore.setState({ balls });
     render(<BallsLayer rapierActive={false} computedQuality="high" />);
-    expect(renderBall).toHaveBeenCalledTimes(2);
+    expect(renderBallsInstanced).toHaveBeenCalledTimes(1);
 
     act(() => {
       useGameStore.setState({
@@ -118,17 +121,19 @@ describe('BallsLayer', () => {
       });
     });
 
-    expect(renderBall).toHaveBeenCalledTimes(2);
+    expect(renderBallsInstanced).toHaveBeenCalledTimes(1);
   });
 
   it('re-renders when ball identity or appearance changes', () => {
     useGameStore.setState({ balls });
     render(<BallsLayer rapierActive={false} computedQuality="high" />);
+    expect(renderBallsInstanced).toHaveBeenCalledTimes(1);
 
     act(() => {
       useGameStore.setState({ balls: [...balls, { ...balls[0], id: 'b3' }] });
     });
-    expect(screen.getAllByTestId('ball')).toHaveLength(3);
+    expect(screen.getByTestId('balls-instanced')).toHaveAttribute('data-count', '3');
+    expect(renderBallsInstanced).toHaveBeenCalledTimes(2);
 
     act(() => {
       useGameStore.setState({
@@ -137,6 +142,12 @@ describe('BallsLayer', () => {
           .balls.map((ball) => (ball.id === 'b1' ? { ...ball, color: '#f00' } : ball)),
       });
     });
-    expect(renderBall).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1', color: '#f00' }));
+    expect(renderBallsInstanced).toHaveBeenCalledTimes(3);
+    expect(renderBallsInstanced).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        source: 'store',
+        balls: expect.arrayContaining([expect.objectContaining({ id: 'b1', color: '#f00' })]),
+      })
+    );
   });
 });
