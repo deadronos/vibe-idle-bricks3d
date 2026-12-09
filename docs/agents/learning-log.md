@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-12-09 — v0.2.0 progression, UX/a11y, rendering, and architecture fixes
+
+- Symptom: 14 tracked issues spanning prestige multiplier drops on perk spend (#152), newly unlocked ball types not updating active balls (#157), missing keyboard brick tapping (#158) and mobile onboarding (#159), uninstanced legacy balls (#160), DPR-only auto quality (#161), transparent brick sorting & fixed floating-text pool (#162), impure hit reducers & monolithic persistence (#163), stale announcement timers (#164), missing WebGL/E2E regression suites (#165, #166), ambiguous bulk upgrade caps (#167), uncapped collateral VFX/audio (#168), and eager Rapier chunk loading (#169).
+- Fix: Resolved all 14 issues via PRs #178–#191: derived `prestigeMultiplier` from lifetime `totalVibeCrystalsEarned` and applied it to wave rewards; reassigned live balls on type unlock; added keyboard brick targeting/tapping and dismissible mobile guidance; unified legacy balls on `BallsInstanced`; added capability + FPS adaptive quality and batched neon background; switched opaque bricks to `transparent={false}` and demand-mounted floating text; separated pure hit reducers (`{ nextState, effects }`) and persistence modules with required composed store actions; added token-guarded announcement timers; added headless WebGL and E2E progression/pause/persistence suites; clarified bulk upgrade quantities/cap states; added collateral VFX/audio budgets and persisted `soundVolume`/`effectsIntensity` sliders; and deferred `RapierPhysicsSystem` off the initial critical path with loading/error UI.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: When testing capability-based `auto` graphics presets, always verify 2–4 core non-mobile hosts (matching GitHub Actions Linux runners) so default settings and `isDefaultPersisted` checks do not diverge between local multi-core machines and CI.
+
 ## 2026-11-30 — enforce one live-ball capacity
 
 - Symptom: Store and Rapier entrypoints could create more live balls than quality-based instancing capacity, allowing `mesh.count` to omit physically active state.
