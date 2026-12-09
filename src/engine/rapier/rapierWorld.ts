@@ -118,6 +118,7 @@ export function createWorld(rapierParam: unknown, gravity = { x: 0, y: 0, z: 0 }
     resetAccumulator,
     drainContactEvents,
     getBallStates: bodyManager.getBallStates,
+    normalizeBallSpeeds: bodyManager.normalizeBallSpeeds,
     applyImpulseToBall: bodyManager.applyImpulseToBall,
     applyTorqueToBall: bodyManager.applyTorqueToBall,
     destroy,

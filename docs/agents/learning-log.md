@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-12-09 — remove runaway Rapier contact impulses and normalize ball speed
+
+- Symptom: In Rapier physics mode, balls accelerated uncontrollably on brick hits (multiplying speed ~10x per contact), tunneled out of the arena, and ignored live Ball Speed upgrades.
+- Fix: Removed the redundant `applyImpulse(ballId, normal * speed)` call on brick contacts in `src/engine/FrameManager.tsx`, enabled CCD (`setCcdEnabled(true)`) on dynamic ball bodies in `src/engine/rapier/body-management.ts`, and added `normalizeBallSpeeds(targetSpeed)` after each Rapier step to maintain exact target breakout speed and clamp out-of-bounds drift inside the arena.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Keep real-Rapier collision speed-stability and speed-upgrade assertions in `src/test/rapier.initial-ball.test.ts`.
+
 ## 2026-12-09 — scale Rapier velocities and prevent ball sleeping
 
 - Symptom: On a fresh save (`DEFAULT_BALL_SPEED = 0.1`), the initial ball appeared completely frozen in the browser in both Rapier and Standard physics modes.

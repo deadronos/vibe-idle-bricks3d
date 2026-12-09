@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Ball } from '../store/types';
 import { useGameStore, ARENA_SIZE } from '../store/gameStore';
+import { MAX_BALL_SPEED } from '../store/constants';
 import { stepBallFrame } from './collision';
 import type { RapierWorld, BallState, ContactEvent } from './rapier/rapierWorld';
 import { handleContact } from '../systems/brickBehaviors';
@@ -291,8 +292,10 @@ export function FrameManager() {
           }
         }
 
-        // Step the world
+        // Step the world and maintain consistent breakout speed (prevents runaway energy or stalls)
         w.step(delta);
+        const targetRapierSpeed = Math.min(state.ballSpeed, MAX_BALL_SPEED) * RAPIER_VELOCITY_SCALE;
+        w.normalizeBallSpeeds?.(targetRapierSpeed);
 
         // Drain events and forward to the store; also notify behavior hooks.
         const events = w.drainContactEvents();
@@ -316,33 +319,6 @@ export function FrameManager() {
               critical: damage > baseDamage,
               ballType: by?.type,
             });
-
-            // Impulse application (Rapier specific)
-            const point = e.point ?? (by ? by.position : [0, 0, 0]);
-            const relVel = e.relativeVelocity ?? (by ? by.velocity : [0, 0, 0]);
-            const normal =
-              e.normal ??
-              (() => {
-                const rv = relVel;
-                const speed = Math.sqrt(rv[0] * rv[0] + rv[1] * rv[1] + rv[2] * rv[2]);
-                return speed > 1e-6 ? [rv[0] / speed, rv[1] / speed, rv[2] / speed] : [0, 0, 1];
-              })();
-            const impulse = e.impulse ?? baseDamage;
-
-            try {
-              const impVec: [number, number, number] = [
-                normal[0] * (impulse as number),
-                normal[1] * (impulse as number),
-                normal[2] * (impulse as number),
-              ];
-              rapierSystemRef.current?.applyImpulse(
-                e.ballId,
-                impVec as [number, number, number],
-                point as [number, number, number]
-              );
-            } catch {
-              /* ignore */
-            }
           }
 
           // Use shared application logic

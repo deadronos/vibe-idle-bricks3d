@@ -73,6 +73,7 @@ export type RigidBodyDescBuilder = {
   setTranslationRaw?: (x: number, y: number, z: number) => RigidBodyDescBuilder;
   setCanSleep?: (canSleep: boolean) => RigidBodyDescBuilder;
   setLinearDamping?: (damping: number) => RigidBodyDescBuilder;
+  setCcdEnabled?: (enabled: boolean) => RigidBodyDescBuilder;
 };
 
 /**
@@ -123,6 +124,8 @@ export interface RapierWorld {
   applyImpulseToBall?: (id: string, impulse: Vec3, point?: Vec3) => boolean;
   /** Applies torque to a ball. */
   applyTorqueToBall?: (id: string, torque: Vec3) => boolean;
+  /** Normalizes every live ball's linear speed to targetSpeed (units/sec) while preserving direction. */
+  normalizeBallSpeeds?: (targetSpeed: number) => void;
   /** Cleans up the physics world resources. */
   destroy: () => void;
 }

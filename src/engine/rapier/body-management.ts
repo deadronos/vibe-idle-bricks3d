@@ -133,6 +133,9 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     if (typeof descBuilder.setLinearDamping === 'function') {
       descBuilder.setLinearDamping(0);
     }
+    if (typeof descBuilder.setCcdEnabled === 'function') {
+      descBuilder.setCcdEnabled(true);
+    }
 
     const body = runtime.createRigidBody(descBuilder) as RapierBody | undefined;
 
@@ -378,6 +381,71 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
   }
 
   /**
+   * Normalizes every live ball's linear velocity magnitude to `targetSpeed` (units/sec)
+   * while preserving its 3D travel direction, and clamps out-of-bounds drift back inside the arena.
+   */
+  function normalizeBallSpeeds(targetSpeed: number) {
+    if (!Number.isFinite(targetSpeed) || targetSpeed <= 0) return;
+
+    for (const [id, body] of ballBodies.entries()) {
+      if (!body || typeof body.setLinvel !== 'function') continue;
+      try {
+        const vel = readLinvel(body);
+        const speed = Math.hypot(vel[0], vel[1], vel[2]);
+        let vx: number;
+        let vy: number;
+        let vz: number;
+        if (!Number.isFinite(speed) || speed < 1e-4) {
+          // Recover from a stalled/zero velocity with a gentle upward diagonal launch.
+          vx = targetSpeed * 0.4;
+          vy = targetSpeed * 0.8;
+          vz = targetSpeed * 0.4472;
+        } else if (Math.abs(speed - targetSpeed) / targetSpeed > 1e-3) {
+          const scale = targetSpeed / speed;
+          vx = vel[0] * scale;
+          vy = vel[1] * scale;
+          vz = vel[2] * scale;
+        } else {
+          vx = vel[0];
+          vy = vel[1];
+          vz = vel[2];
+        }
+
+        if (vx !== vel[0] || vy !== vel[1] || vz !== vel[2]) {
+          const setLinvel = body.setLinvel as unknown as (
+            velocity: { x: number; y: number; z: number },
+            wakeUp: boolean
+          ) => unknown;
+          setLinvel.call(body, { x: vx, y: vy, z: vz }, true);
+        }
+
+        // Guard against numerical tunneling outside the arena box.
+        const radius = ballRadii.get(id) ?? 0.3;
+        const pos = readTranslation(body);
+        const limitX = halfArena[0] - radius;
+        const limitY = halfArena[1] - radius;
+        const limitZ = halfArena[2] - radius;
+        const clampedX = Math.max(-limitX, Math.min(limitX, pos[0]));
+        const clampedY = Math.max(-limitY, Math.min(limitY, pos[1]));
+        const clampedZ = Math.max(-limitZ, Math.min(limitZ, pos[2]));
+        if (clampedX !== pos[0] || clampedY !== pos[1] || clampedZ !== pos[2]) {
+          if (typeof body.setTranslation === 'function') {
+            const setTranslation = body.setTranslation as unknown as (
+              translation: { x: number; y: number; z: number },
+              wakeUp: boolean
+            ) => unknown;
+            setTranslation.call(body, { x: clampedX, y: clampedY, z: clampedZ }, true);
+          } else if (typeof body.setTranslationRaw === 'function') {
+            body.setTranslationRaw(clampedX, clampedY, clampedZ);
+          }
+        }
+      } catch {
+        // best-effort; ignore mock bodies with incompatible signatures
+      }
+    }
+  }
+
+  /**
    * Cleans up all managed bodies and mappings.
    */
   function destroy() {
@@ -405,6 +473,7 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     addBrick,
     removeBrick,
     getBallStates,
+    normalizeBallSpeeds,
     applyImpulseToBall,
     applyTorqueToBall,
     destroy,
