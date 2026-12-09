@@ -132,7 +132,7 @@ describe('Rapier lazy loading & UI status states', () => {
     act(() => {
       useGameStore.setState({ useRapierPhysics: true, rapierLoading: true, rapierInitError: null });
     });
-    expect(screen.getByRole('status')).toHaveTextContent(/Loading Rapier physics/i);
+    expect(screen.getByText(/Loading Rapier physics/i).closest('[role="status"]')).not.toBeNull();
 
     act(() => {
       useGameStore.setState({
