@@ -1,8 +1,12 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../../store/gameStore';
-import { PRESTIGE_CRYSTAL_BONUS, PRESTIGE_MIN_WAVE } from '../../store/constants';
-import { PRESTIGE_PERKS, getPerkLevel } from '../../store/prestigePerks';
+import { PRESTIGE_MIN_WAVE } from '../../store/constants';
+import {
+  PRESTIGE_PERKS,
+  calculatePrestigeMultiplier,
+  getPerkLevel,
+} from '../../store/prestigePerks';
 import './PrestigeModal.css';
 
 /**
@@ -23,6 +27,7 @@ interface PrestigeModalProps {
  */
 export function PrestigeModal({ onClose }: PrestigeModalProps) {
   const vibeCrystals = useGameStore((state) => state.vibeCrystals);
+  const totalVibeCrystalsEarned = useGameStore((state) => state.totalVibeCrystalsEarned);
   const prestigeLevel = useGameStore((state) => state.prestigeLevel);
   const prestigeMultiplier = useGameStore((state) => state.prestigeMultiplier);
   const maxWaveReached = useGameStore((state) => state.maxWaveReached);
@@ -35,7 +40,8 @@ export function PrestigeModal({ onClose }: PrestigeModalProps) {
   const reward = getPrestigeReward();
   const canPrestige = reward > 0;
   const multiplierBonus = Math.round((prestigeMultiplier - 1) * 100);
-  const futureMultiplier = 1 + (vibeCrystals + reward) * PRESTIGE_CRYSTAL_BONUS;
+  const effectiveEarnedCrystals = Math.max(totalVibeCrystalsEarned ?? 0, vibeCrystals);
+  const futureMultiplier = calculatePrestigeMultiplier(effectiveEarnedCrystals + reward);
   const futureBonus = Math.round((futureMultiplier - 1) * 100);
 
   const modalRef = React.useRef<HTMLDivElement | null>(null);

@@ -3,12 +3,12 @@ import {
   DEFAULT_BALL_DAMAGE,
   DEFAULT_BALL_SPEED,
   DEFAULT_WAVE,
-  PRESTIGE_CRYSTAL_BONUS,
   PRESTIGE_MIN_WAVE,
 } from '../../constants';
 import { createInitialBall, createInitialBricks } from '../../createInitials';
 import {
   PRESTIGE_PERKS,
+  calculatePrestigeMultiplier,
   createDefaultPrestigePerks,
   getPerkLevel,
   getPrestigePerkCost,
@@ -53,8 +53,10 @@ export const createPrestigeSlice: GameStoreSlice<{
       if (reward <= 0) return state;
 
       const vibeCrystals = state.vibeCrystals + reward;
+      const totalVibeCrystalsEarned =
+        Math.max(state.totalVibeCrystalsEarned ?? 0, state.vibeCrystals) + reward;
       const prestigeLevel = state.prestigeLevel + 1;
-      const prestigeMultiplier = 1 + vibeCrystals * PRESTIGE_CRYSTAL_BONUS;
+      const prestigeMultiplier = calculatePrestigeMultiplier(totalVibeCrystalsEarned);
       const prestigePerks = state.prestigePerks ?? createDefaultPrestigePerks();
       const startingBalls = getStartingBallCount(prestigePerks);
 
@@ -63,6 +65,7 @@ export const createPrestigeSlice: GameStoreSlice<{
         unlockedAchievements: state.unlockedAchievements,
         settings: state.settings,
         vibeCrystals,
+        totalVibeCrystalsEarned,
         prestigeLevel,
         prestigeMultiplier,
         prestigePerks,
@@ -92,7 +95,6 @@ export const createPrestigeSlice: GameStoreSlice<{
       const vibeCrystals = state.vibeCrystals - cost;
       return {
         vibeCrystals,
-        prestigeMultiplier: 1 + vibeCrystals * PRESTIGE_CRYSTAL_BONUS,
         prestigePerks: { ...perks, [perkId]: level + 1 },
         latestAnnouncement: `Perk unlocked: ${definition.name} Lv.${level + 1}`,
       };

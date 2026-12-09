@@ -48,6 +48,7 @@ describe('handleRehydrate', () => {
       clickDamageLevel: 1,
       critChance: 0,
       vibeCrystals: 0,
+      totalVibeCrystalsEarned: 0,
       prestigeLevel: 0,
       prestigeMultiplier: 1,
       prestigePerks: {
@@ -272,6 +273,51 @@ describe('handleRehydrate', () => {
         prestigeMultiplier: 2,
         clickDamage: 3,
         clickDamageLevel: 2,
+      })
+    );
+  });
+
+  it('preserves totalVibeCrystalsEarned and prestigeMultiplier when vibeCrystals were spent', () => {
+    handleRehydrate(
+      {
+        vibeCrystals: 4,
+        totalVibeCrystalsEarned: 10,
+        prestigeLevel: 1,
+        prestigeMultiplier: 3.5,
+      } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vibeCrystals: 4,
+        totalVibeCrystalsEarned: 10,
+        prestigeMultiplier: 3.5,
+      })
+    );
+  });
+
+  it('migrates legacy saves without totalVibeCrystalsEarned by accounting for spent perks', () => {
+    handleRehydrate(
+      {
+        vibeCrystals: 4,
+        prestigeLevel: 1,
+        prestigeMultiplier: 2,
+        prestigePerks: {
+          startingBalls: 1,
+          offlineEfficiency: 0,
+          critMultiplier: 1,
+          autoUpgrade: 0,
+        },
+      } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vibeCrystals: 4,
+        totalVibeCrystalsEarned: 10,
+        prestigeMultiplier: 3.5,
       })
     );
   });

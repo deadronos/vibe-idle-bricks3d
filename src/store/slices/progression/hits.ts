@@ -6,6 +6,7 @@ import { createInitialBricks, getUnlockedBallTypes } from '../../createInitials'
 import { getPerkLevel } from '../../prestigePerks';
 import { updateBallDamages } from '../balls';
 import type { BallType, Brick, GameState } from '../../types';
+import { calculateScoreAmount } from './score';
 
 /**
  * Collection of side-effect functions for brick hits.
@@ -264,7 +265,7 @@ export const createHitsSlice: GameStoreSlice<{
     set((state) => {
       const nextWave = state.wave + 1;
       const maxWaveReached = Math.max(state.maxWaveReached, nextWave);
-      const waveBonus = Math.floor(20 * nextWave);
+      const waveBonus = calculateScoreAmount(20 * nextWave, state.prestigeMultiplier);
       const previousTypes = state.unlockedBallTypes ?? ['normal'];
       const unlockedBallTypes = getUnlockedBallTypes(nextWave, previousTypes);
       const newlyUnlocked = unlockedBallTypes.filter((type) => !previousTypes.includes(type));
