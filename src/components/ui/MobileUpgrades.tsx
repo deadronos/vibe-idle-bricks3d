@@ -234,7 +234,7 @@ export function MobileUpgrades() {
                   <button
                     key={m}
                     className={`multiplier-button ${buyMultiplier === m ? 'active' : ''}`}
-                    onClick={() => setBuyMultiplier?.(m)}
+                    onClick={() => setBuyMultiplier(m)}
                     aria-pressed={buyMultiplier === m}
                     aria-label={
                       m === 'max'

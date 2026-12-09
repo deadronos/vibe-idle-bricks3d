@@ -10,7 +10,7 @@ import {
 } from '../constants';
 import { createDefaultPrestigePerks, PRESTIGE_PERKS } from '../prestigePerks';
 import type { GameSettings, GameState } from '../types';
-import { computeGraphicsSettings } from '../slices/ui';
+import { createDefaultSettings, detectCompactHud } from './initialState';
 
 /**
  * Validates a number, ensuring it's finite and above a minimum value.
@@ -75,24 +75,7 @@ const isValidRecord = (
   );
 };
 
-const getDefaultSettings = (): GameSettings => {
-  const defaultGraphicsSettings = computeGraphicsSettings('auto');
-
-  return {
-    ...defaultGraphicsSettings,
-    enableSound: true,
-    soundVolume: 1,
-    effectsIntensity: 1,
-    enableFullRigidPhysics: defaultGraphicsSettings.enableFullRigidPhysics,
-    graphicsQuality: 'auto',
-    compactHudEnabled:
-      typeof window !== 'undefined' && typeof window.innerWidth === 'number'
-        ? window.innerWidth <= 768
-        : false,
-    enableSABPhysics: false,
-    debugMode: false,
-  };
-};
+const getDefaultSettings = (): GameSettings => createDefaultSettings(detectCompactHud());
 
 const isUnitInterval = (value: unknown): boolean =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;

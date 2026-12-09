@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createHitsSlice } from '../../store/slices/progression/hits';
+import {
+  createHitsSlice,
+  reduceApplyHits,
+  reduceRegenerateBricks,
+} from '../../store/slices/progression/hits';
 import { effectBus } from '../../systems/EffectEventBus';
 import type { GameState } from '../../store/types';
 import type { StoreApi } from 'zustand';
@@ -336,6 +340,114 @@ describe('hits slice', () => {
         critical: true,
         combo: 1,
       });
+    });
+  });
+
+  describe('pure reducers and post-commit effects', () => {
+    it('reduceApplyHits returns nextState and effects without emitting or mutating input state', () => {
+      const target = createBrick('b1', { health: 10, maxHealth: 10, value: 25 });
+      const originalBricks = [target];
+      const state = createState({ bricks: originalBricks, score: 5, bricksDestroyed: 2 });
+
+      const result = reduceApplyHits(state, [{ brickId: 'b1', damage: 10, critical: true }], 2500);
+
+      expect(effectBus.emit).not.toHaveBeenCalled();
+      expect(state.score).toBe(5);
+      expect(state.bricksDestroyed).toBe(2);
+      expect(originalBricks[0].health).toBe(10);
+      expect(result.nextState).toMatchObject({
+        bricks: [],
+        score: 30,
+        bricksDestroyed: 3,
+        comboCount: 1,
+        comboMultiplier: 1.05,
+        lastHitTime: 2500,
+      });
+      expect(result.effects).toEqual([
+        {
+          type: 'brick_hit',
+          position: [0, 0, 0],
+          color: 'red',
+          amount: 10,
+          critical: true,
+          combo: 1,
+          source: 'direct',
+        },
+        {
+          type: 'brick_destroy',
+          position: [0, 0, 0],
+          color: 'red',
+          critical: true,
+          combo: 1,
+          source: 'direct',
+        },
+      ]);
+    });
+
+    it('reduceRegenerateBricks returns nextState and wave_clear effect without emitting', () => {
+      const state = createState({
+        wave: 2,
+        maxWaveReached: 2,
+        score: 50,
+        prestigeMultiplier: 1.5,
+      });
+
+      const result = reduceRegenerateBricks(state);
+
+      expect(effectBus.emit).not.toHaveBeenCalled();
+      expect(state.wave).toBe(2);
+      expect(result.nextState).toMatchObject({
+        wave: 3,
+        maxWaveReached: 3,
+        score: 140, // 50 + floor(20 * 3 * 1.5)
+      });
+      expect(result.effects).toEqual([{ type: 'wave_clear', amount: 3 }]);
+    });
+
+    it('emits applyHits effects only after set() updater commits', () => {
+      const state = createState({ bricks: [createBrick('b1', { health: 20 })] });
+      let emittedDuringUpdater = -1;
+
+      mockSet.mockImplementation((fn: Parameters<StoreApi<GameState>['setState']>[0]) => {
+        if (typeof fn === 'function') {
+          const patch = fn(state);
+          emittedDuringUpdater = vi.mocked(effectBus.emit).mock.calls.length;
+          Object.assign(state, patch);
+        }
+      });
+
+      slice.applyHits([{ brickId: 'b1', damage: 10 }]);
+
+      expect(emittedDuringUpdater).toBe(0);
+      expect(effectBus.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits regenerateBricks wave_clear effect only after set() updater commits', () => {
+      const state = createState({ wave: 1, maxWaveReached: 1, score: 0 });
+      let emittedDuringUpdater = -1;
+
+      mockSet.mockImplementation((fn: Parameters<StoreApi<GameState>['setState']>[0]) => {
+        if (typeof fn === 'function') {
+          const patch = fn(state);
+          emittedDuringUpdater = vi.mocked(effectBus.emit).mock.calls.length;
+          Object.assign(state, patch);
+        }
+      });
+
+      slice.regenerateBricks();
+
+      expect(emittedDuringUpdater).toBe(0);
+      expect(effectBus.emit).toHaveBeenCalledTimes(1);
+      expect(effectBus.emit).toHaveBeenCalledWith({ type: 'wave_clear', amount: 2 });
+    });
+
+    it('does not emit effects if set() does not commit an updater', () => {
+      mockSet.mockImplementation(() => {});
+
+      slice.applyHits([{ brickId: 'b1', damage: 10 }]);
+      slice.regenerateBricks();
+
+      expect(effectBus.emit).not.toHaveBeenCalled();
     });
   });
 });

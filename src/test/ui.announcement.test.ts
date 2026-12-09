@@ -14,7 +14,7 @@ describe('UI announcement timers', () => {
   });
 
   it('retains a single announcement for its full 4000ms duration', () => {
-    useGameStore.getState().announce?.('First announcement');
+    useGameStore.getState().announce('First announcement');
 
     expect(useGameStore.getState().latestAnnouncement).toBe('First announcement');
 
@@ -26,10 +26,10 @@ describe('UI announcement timers', () => {
   });
 
   it('prevents an earlier announcement timer from clearing a newer announcement', () => {
-    useGameStore.getState().announce?.('First announcement');
+    useGameStore.getState().announce('First announcement');
 
     vi.advanceTimersByTime(2500);
-    useGameStore.getState().announce?.('Second announcement');
+    useGameStore.getState().announce('Second announcement');
 
     expect(useGameStore.getState().latestAnnouncement).toBe('Second announcement');
 
@@ -47,10 +47,10 @@ describe('UI announcement timers', () => {
   });
 
   it('resets the full 4000ms duration when the same message is announced again', () => {
-    useGameStore.getState().announce?.('Repeated announcement');
+    useGameStore.getState().announce('Repeated announcement');
 
     vi.advanceTimersByTime(2000);
-    useGameStore.getState().announce?.('Repeated announcement');
+    useGameStore.getState().announce('Repeated announcement');
 
     vi.advanceTimersByTime(2000);
     expect(useGameStore.getState().latestAnnouncement).toBe('Repeated announcement');
@@ -63,11 +63,11 @@ describe('UI announcement timers', () => {
   });
 
   it('retains only the latest message across rapid sequential announcements', () => {
-    useGameStore.getState().announce?.('Announcement 1');
+    useGameStore.getState().announce('Announcement 1');
     vi.advanceTimersByTime(100);
-    useGameStore.getState().announce?.('Announcement 2');
+    useGameStore.getState().announce('Announcement 2');
     vi.advanceTimersByTime(100);
-    useGameStore.getState().announce?.('Announcement 3');
+    useGameStore.getState().announce('Announcement 3');
 
     expect(useGameStore.getState().latestAnnouncement).toBe('Announcement 3');
 
@@ -79,7 +79,7 @@ describe('UI announcement timers', () => {
   });
 
   it('does not clear a different announcement set outside announce()', () => {
-    useGameStore.getState().announce?.('First announcement');
+    useGameStore.getState().announce('First announcement');
 
     vi.advanceTimersByTime(1000);
     useGameStore.setState({ latestAnnouncement: 'External announcement' });
