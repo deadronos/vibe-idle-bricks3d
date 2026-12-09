@@ -65,4 +65,27 @@ describe('buildInitialState — graphicsQuality defaults', () => {
     expect(state.settings.enableParticles).toBe(true);
     expect(state.settings.compactHudEnabled).toBe(false);
   });
+
+  test.each([2, 4])(
+    'keeps particles/shadows/bloom enabled on %i-core non-mobile desktop/CI hosts',
+    (cores) => {
+      Object.defineProperty(globalThis.navigator, 'hardwareConcurrency', {
+        value: cores,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis.navigator, 'deviceMemory', {
+        value: undefined,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'innerWidth', { value: 1024, configurable: true });
+
+      const state = buildInitialState();
+
+      expect(state.settings.graphicsQuality).toBe('auto');
+      expect(state.settings.enableBloom).toBe(true);
+      expect(state.settings.enableShadows).toBe(true);
+      expect(state.settings.enableParticles).toBe(true);
+      expect(state.settings.compactHudEnabled).toBe(false);
+    }
+  );
 });

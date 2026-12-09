@@ -77,8 +77,12 @@ export interface GameSettings {
   enableShadows: boolean;
   /** Enable game sounds. */
   enableSound: boolean;
+  /** Master sound effects volume (0 to 1). */
+  soundVolume?: number;
   /** Enable particle effects. */
   enableParticles: boolean;
+  /** Visual and collateral effects intensity multiplier (0 to 1). */
+  effectsIntensity?: number;
   /** Enable Rapier physics engine. */
   enableFullRigidPhysics?: boolean;
   /** Graphics quality preset. */
@@ -214,6 +218,8 @@ export interface GameActions {
   toggleSetting: (key: keyof GameSettings) => void;
   setGraphicsQuality?: (value: 'auto' | 'low' | 'medium' | 'high') => void;
   setAdaptiveQualityTier?: (tier: 'low' | 'medium' | 'high' | null) => void;
+  setSoundVolume?: (value: number) => void;
+  setEffectsIntensity?: (value: number) => void;
   announce?: (msg: string) => void;
   /** Sets the multiplier for purchasing multiple upgrades. */
   setBuyMultiplier?: (multiplier: BuyMultiplier) => void;

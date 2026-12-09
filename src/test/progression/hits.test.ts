@@ -18,7 +18,10 @@ vi.mock('../../store/createInitials', () => ({
   getUnlockedBallTypes: () => ['normal'],
 }));
 
-const createBrick = (id: string) => ({
+const createBrick = (
+  id: string,
+  overrides: Partial<GameState['bricks'][number]> = {}
+): GameState['bricks'][number] => ({
   id,
   health: 100,
   maxHealth: 100,
@@ -26,6 +29,7 @@ const createBrick = (id: string) => ({
   color: 'red',
   value: 10,
   type: 'normal' as const,
+  ...overrides,
 });
 
 const createState = (overrides: Partial<GameState> = {}): GameState =>
@@ -102,6 +106,7 @@ describe('hits slice', () => {
         amount: 5,
         critical: false,
         combo: 1,
+        source: 'direct',
       });
     });
 
@@ -241,6 +246,96 @@ describe('hits slice', () => {
 
       expect(state.wave).toBe(2);
       expect(state.score).toBe(190); // 100 + floor(20 * 2 * 2.25)
+    });
+
+    it('aggregates splash collateral hits with source, critical, and combo context', () => {
+      const collateralBricks = Array.from({ length: 8 }, (_, idx) =>
+        createBrick(`c-${idx}`, {
+          position: [idx * 0.2, 0, 0],
+          health: 10,
+          maxHealth: 10,
+          value: 5,
+        })
+      );
+      const target = createBrick('target', { position: [0, 0, 0], health: 50, maxHealth: 50 });
+      const state = createState({ bricks: [target, ...collateralBricks] });
+
+      const next = applyHits(state, [
+        { brickId: 'target', damage: 20, critical: true, ballType: 'splash' },
+      ]);
+
+      expect(next.bricksDestroyed).toBe(8);
+      const emitMock = vi.mocked(effectBus.emit);
+      const splashHitEvents = emitMock.mock.calls
+        .map(([event]) => event)
+        .filter((event) => event.type === 'brick_hit' && event.source === 'splash');
+      const splashDestroyEvents = emitMock.mock.calls
+        .map(([event]) => event)
+        .filter((event) => event.type === 'brick_destroy' && event.source === 'splash');
+
+      expect(splashHitEvents).toHaveLength(1);
+      expect(splashHitEvents[0]).toMatchObject({
+        type: 'brick_hit',
+        source: 'splash',
+        collateralCount: 8,
+        critical: true,
+        combo: 1,
+        amount: 80,
+      });
+      expect(splashDestroyEvents).toHaveLength(1);
+      expect(splashDestroyEvents[0]).toMatchObject({
+        type: 'brick_destroy',
+        source: 'splash',
+        collateralCount: 8,
+        critical: true,
+        combo: 1,
+      });
+    });
+
+    it('aggregates explosive collateral hits with source, critical, and combo context', () => {
+      const explosive = createBrick('exp', {
+        type: 'explosive',
+        position: [0, 0, 0],
+        health: 10,
+        maxHealth: 20,
+      });
+      const nearby = Array.from({ length: 5 }, (_, idx) =>
+        createBrick(`n-${idx}`, {
+          position: [idx * 0.3, 0, 0],
+          health: 8,
+          maxHealth: 8,
+        })
+      );
+      const state = createState({ bricks: [explosive, ...nearby] });
+
+      const next = applyHits(state, [{ brickId: 'exp', damage: 15, critical: true }]);
+
+      expect(next.bricksDestroyed).toBe(6);
+      const emitMock = vi.mocked(effectBus.emit);
+      const explosiveHits = emitMock.mock.calls
+        .map(([event]) => event)
+        .filter((event) => event.type === 'brick_hit' && event.source === 'explosive');
+      const explosiveDestroys = emitMock.mock.calls
+        .map(([event]) => event)
+        .filter((event) => event.type === 'brick_destroy' && event.source === 'explosive');
+
+      expect(explosiveHits).toHaveLength(1);
+      expect(explosiveHits[0]).toMatchObject({
+        type: 'brick_hit',
+        source: 'explosive',
+        collateralCount: 5,
+        critical: true,
+        combo: 1,
+        amount: 50,
+      });
+      expect(explosiveDestroys).toHaveLength(1);
+      expect(explosiveDestroys[0]).toMatchObject({
+        type: 'brick_destroy',
+        source: 'explosive',
+        collateralCount: 5,
+        critical: true,
+        combo: 1,
+      });
     });
   });
 });

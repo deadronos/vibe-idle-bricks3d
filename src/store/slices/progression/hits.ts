@@ -1,6 +1,6 @@
 import type { Vector3Tuple } from 'three';
 import type { GameStoreSlice } from '../types';
-import { effectBus } from '../../../systems/EffectEventBus';
+import { effectBus, type EffectSource } from '../../../systems/EffectEventBus';
 import { checkAndUnlockAchievements } from '../../achievements';
 import {
   createInitialBricks,
@@ -31,7 +31,9 @@ export const effects = {
     color: string,
     amount: number,
     critical = false,
-    combo?: number
+    combo?: number,
+    source?: EffectSource,
+    collateralCount?: number
   ) => {
     effectBus.emit({
       type: 'brick_hit',
@@ -40,6 +42,8 @@ export const effects = {
       amount,
       critical,
       combo,
+      ...(source !== undefined ? { source } : {}),
+      ...(collateralCount !== undefined ? { collateralCount } : {}),
     });
   },
   /**
@@ -47,14 +51,114 @@ export const effects = {
    *
    * @param {Vector3Tuple} position - The position of the destroyed brick.
    * @param {string} color - The color of the brick.
+   * @param {object} [options] - Optional source, crit, combo, and collateral metadata.
    */
-  emitBrickDestroy: (position: Vector3Tuple, color: string) => {
+  emitBrickDestroy: (
+    position: Vector3Tuple,
+    color: string,
+    options?: {
+      critical?: boolean;
+      combo?: number;
+      source?: EffectSource;
+      collateralCount?: number;
+    }
+  ) => {
     effectBus.emit({
       type: 'brick_destroy',
       position,
       color,
+      ...(options?.critical !== undefined ? { critical: options.critical } : {}),
+      ...(options?.combo !== undefined ? { combo: options.combo } : {}),
+      ...(options?.source !== undefined ? { source: options.source } : {}),
+      ...(options?.collateralCount !== undefined
+        ? { collateralCount: options.collateralCount }
+        : {}),
     });
   },
+};
+
+const COLLATERAL_RADIUS_SQ = 2.5 * 2.5;
+
+/**
+ * Applies area damage from a splash or explosive hit and emits at most one
+ * aggregated hit and one aggregated destroy event with full source/crit/combo context.
+ */
+const applyCollateralAreaDamage = (
+  bricks: Brick[],
+  origin: Vector3Tuple,
+  excludeBrickId: string,
+  damageAmount: number,
+  prestigeMultiplier: number,
+  source: 'explosive' | 'splash',
+  critical: boolean,
+  combo: number
+): { nextBricks: Brick[]; scoreGain: number; bricksDestroyedGain: number } => {
+  const survivors: Brick[] = [];
+  let scoreGain = 0;
+  let bricksDestroyedGain = 0;
+  let hitCount = 0;
+  let hitPosition: Vector3Tuple | null = null;
+  let hitColor: string | null = null;
+  let destroyCount = 0;
+  let destroyPosition: Vector3Tuple | null = null;
+  let destroyColor: string | null = null;
+
+  for (const other of bricks) {
+    if (other.id === excludeBrickId) {
+      survivors.push(other);
+      continue;
+    }
+    const dx = other.position[0] - origin[0];
+    const dy = other.position[1] - origin[1];
+    const dz = other.position[2] - origin[2];
+    const distSq = dx * dx + dy * dy + dz * dz;
+
+    if (distSq > COLLATERAL_RADIUS_SQ) {
+      survivors.push(other);
+      continue;
+    }
+
+    hitCount += 1;
+    if (hitPosition === null) {
+      hitPosition = other.position;
+      hitColor = other.color;
+    }
+
+    const remainingHealth = other.health - damageAmount;
+    if (remainingHealth <= 0) {
+      destroyCount += 1;
+      if (destroyPosition === null) {
+        destroyPosition = other.position;
+        destroyColor = other.color;
+      }
+      scoreGain += Math.floor(other.value * prestigeMultiplier);
+      bricksDestroyedGain += 1;
+    } else {
+      survivors.push({ ...other, health: remainingHealth });
+    }
+  }
+
+  if (hitCount > 0 && hitPosition && hitColor) {
+    effects.emitBrickHit(
+      hitPosition,
+      hitColor,
+      damageAmount * hitCount,
+      critical,
+      combo,
+      source,
+      hitCount
+    );
+  }
+  if (destroyCount > 0 && destroyPosition && destroyColor) {
+    effects.emitBrickDestroy(destroyPosition, destroyColor, {
+      critical,
+      combo,
+      source,
+      collateralCount: destroyCount,
+    });
+  }
+
+  return { nextBricks: survivors, scoreGain, bricksDestroyedGain };
 };
 
 /**
@@ -81,47 +185,41 @@ const processSingleHit = (
   }
 
   const newHealth = brick.health - actualDamage;
+  const hitCombo = comboCount + 1;
+  const isCritical = Boolean(hit.critical);
 
-  effects.emitBrickHit(brick.position, brick.color, actualDamage, hit.critical, comboCount + 1);
+  effects.emitBrickHit(brick.position, brick.color, actualDamage, isCritical, hitCombo, 'direct');
 
   let scoreGain = 0;
   let bricksDestroyedGain = 0;
   let nextBricks: Brick[];
 
   if (newHealth <= 0) {
-    effects.emitBrickDestroy(brick.position, brick.color);
+    effects.emitBrickDestroy(brick.position, brick.color, {
+      critical: isCritical,
+      combo: hitCombo,
+      source: 'direct',
+    });
 
     scoreGain = Math.floor(brick.value * state.prestigeMultiplier);
     bricksDestroyedGain = 1;
     nextBricks = workingBricks.filter((b) => b.id !== hit.brickId);
 
     if (brick.type === 'explosive') {
-      const radiusSq = 2.5 * 2.5;
       const damageAmount = Math.max(1, Math.floor(brick.maxHealth * 0.5));
-      const survivors: Brick[] = [];
-
-      for (const other of nextBricks) {
-        const dx = other.position[0] - brick.position[0];
-        const dy = other.position[1] - brick.position[1];
-        const dz = other.position[2] - brick.position[2];
-        const distSq = dx * dx + dy * dy + dz * dz;
-
-        if (distSq <= radiusSq) {
-          const h = other.health - damageAmount;
-          effects.emitBrickHit(other.position, other.color, damageAmount);
-
-          if (h <= 0) {
-            effects.emitBrickDestroy(other.position, other.color);
-            scoreGain += Math.floor(other.value * state.prestigeMultiplier);
-            bricksDestroyedGain++;
-          } else {
-            survivors.push({ ...other, health: h });
-          }
-        } else {
-          survivors.push(other);
-        }
-      }
-      nextBricks = survivors;
+      const collateral = applyCollateralAreaDamage(
+        nextBricks,
+        brick.position,
+        brick.id,
+        damageAmount,
+        state.prestigeMultiplier,
+        'explosive',
+        isCritical,
+        hitCombo
+      );
+      nextBricks = collateral.nextBricks;
+      scoreGain += collateral.scoreGain;
+      bricksDestroyedGain += collateral.bricksDestroyedGain;
     }
   } else {
     nextBricks = workingBricks.map((b, idx) =>
@@ -131,36 +229,20 @@ const processSingleHit = (
 
   // Splash balls deal half damage to nearby bricks on every impact.
   if (hit.ballType === 'splash') {
-    const radiusSq = 2.5 * 2.5;
     const splashDamage = Math.max(1, actualDamage * 0.5);
-    const survivors: Brick[] = [];
-
-    for (const other of nextBricks) {
-      if (other.id === brick.id) {
-        survivors.push(other);
-        continue;
-      }
-      const dx = other.position[0] - brick.position[0];
-      const dy = other.position[1] - brick.position[1];
-      const dz = other.position[2] - brick.position[2];
-      const distSq = dx * dx + dy * dy + dz * dz;
-
-      if (distSq > radiusSq) {
-        survivors.push(other);
-        continue;
-      }
-
-      const h = other.health - splashDamage;
-      effects.emitBrickHit(other.position, other.color, splashDamage);
-      if (h <= 0) {
-        effects.emitBrickDestroy(other.position, other.color);
-        scoreGain += Math.floor(other.value * state.prestigeMultiplier);
-        bricksDestroyedGain++;
-      } else {
-        survivors.push({ ...other, health: h });
-      }
-    }
-    nextBricks = survivors;
+    const collateral = applyCollateralAreaDamage(
+      nextBricks,
+      brick.position,
+      brick.id,
+      splashDamage,
+      state.prestigeMultiplier,
+      'splash',
+      isCritical,
+      hitCombo
+    );
+    nextBricks = collateral.nextBricks;
+    scoreGain += collateral.scoreGain;
+    bricksDestroyedGain += collateral.bricksDestroyedGain;
   }
 
   return { nextBricks, scoreGain, bricksDestroyedGain };

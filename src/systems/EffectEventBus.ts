@@ -10,6 +10,11 @@ export type EffectType =
   | 'upgrade_purchase'
   | 'wave_clear';
 
+/**
+ * Origin of a brick hit or destruction effect event.
+ */
+export type EffectSource = 'direct' | 'splash' | 'explosive';
+
 interface EffectEventBase {
   /** Optional numeric value, e.g., for damage numbers or shake intensity. */
   amount?: number;
@@ -17,6 +22,10 @@ interface EffectEventBase {
   critical?: boolean;
   /** Combo count after this hit, used for pitch-scaled audio. */
   combo?: number;
+  /** Origin of the hit or destruction event. */
+  source?: EffectSource;
+  /** Number of collateral targets represented by an aggregated event. */
+  collateralCount?: number;
 }
 
 /** Visual effects require a world-space location and color. */

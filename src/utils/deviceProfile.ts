@@ -76,10 +76,20 @@ export function detectDeviceProfile(): DeviceProfile {
  */
 export function selectAutoQualityTier(profile: DeviceProfile): QualityTier {
   const lowMemory = profile.deviceMemory !== undefined && profile.deviceMemory <= 2;
-  const lowCores = profile.hardwareConcurrency !== undefined && profile.hardwareConcurrency <= 2;
+  const veryLowCores = profile.hardwareConcurrency !== undefined && profile.hardwareConcurrency < 2;
   const mobilePhone = profile.smallScreen && profile.coarsePointer;
+  const lowCoreConstrained =
+    profile.hardwareConcurrency !== undefined &&
+    profile.hardwareConcurrency <= 2 &&
+    (profile.smallScreen || profile.coarsePointer);
 
-  if (profile.prefersReducedMotion || lowMemory || lowCores || mobilePhone) {
+  if (
+    profile.prefersReducedMotion ||
+    lowMemory ||
+    veryLowCores ||
+    mobilePhone ||
+    lowCoreConstrained
+  ) {
     return 'low';
   }
 
