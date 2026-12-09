@@ -78,7 +78,7 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
     set((state) => {
       if (getRemainingBallCapacity(state.balls.length, state.ballSpawnQueue) <= 0) return state;
 
-      const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length);
+      const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length, state.balls);
       const newBall = createInitialBall(state.ballSpeed, state.ballDamage, type);
       return {
         balls: [...state.balls, newBall],
@@ -122,7 +122,7 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
       const SPAWN_INTERVAL_MS = 500;
 
       if (timeSinceLastSpawn >= SPAWN_INTERVAL_MS) {
-        const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length);
+        const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length, state.balls);
         const newBall = createInitialBall(state.ballSpeed, state.ballDamage, type);
         const nextBallCount = state.balls.length + 1;
         return {
@@ -145,13 +145,14 @@ export const createBallsSlice: GameStoreSlice<BallActions> = (set) => ({
         Math.max(0, Math.floor(state.ballSpawnQueue)),
         getRemainingBallCapacity(state.balls.length)
       );
-      const ballsToSpawn = Array.from({ length: count }, (_, i) =>
-        createInitialBall(
-          state.ballSpeed,
-          state.ballDamage,
-          getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i)
-        )
-      );
+      const ballsToSpawn: Ball[] = [];
+      for (let i = 0; i < count; i++) {
+        const type = getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i, [
+          ...state.balls,
+          ...ballsToSpawn,
+        ]);
+        ballsToSpawn.push(createInitialBall(state.ballSpeed, state.ballDamage, type));
+      }
 
       return {
         balls: [...state.balls, ...ballsToSpawn],
