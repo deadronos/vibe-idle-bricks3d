@@ -26,6 +26,13 @@ Add an entry here when any of these happen:
 
 If a fix changes future agent behavior, update this file and the relevant guidance file in `docs/agents/` in the same change.
 
+## 2026-12-09 — scale Rapier velocities and prevent ball sleeping
+
+- Symptom: On a fresh save (`DEFAULT_BALL_SPEED = 0.1`), the initial ball appeared completely frozen in the browser in both Rapier and Standard physics modes.
+- Fix: Converted store per-60Hz-frame velocities (`* 60` / `/ 60`) at the `FrameManager` <-> Rapier boundary, guarded readback against zeroed velocities, and disabled rigid-body sleeping (`setCanSleep(false)`) and linear damping (`setLinearDamping(0)`) on dynamic Rapier ball bodies in `src/engine/rapier/body-management.ts`.
+- Docs updated: `docs/agents/learning-log.md`.
+- Follow-up: Always test Rapier integration with `createInitialBall(DEFAULT_BALL_SPEED)` (not just synthetic unit-per-second velocities) and verify fresh saves in a real browser.
+
 ## 2026-12-09 — v0.2.0 progression, UX/a11y, rendering, and architecture fixes
 
 - Symptom: 14 tracked issues spanning prestige multiplier drops on perk spend (#152), newly unlocked ball types not updating active balls (#157), missing keyboard brick tapping (#158) and mobile onboarding (#159), uninstanced legacy balls (#160), DPR-only auto quality (#161), transparent brick sorting & fixed floating-text pool (#162), impure hit reducers & monolithic persistence (#163), stale announcement timers (#164), missing WebGL/E2E regression suites (#165, #166), ambiguous bulk upgrade caps (#167), uncapped collateral VFX/audio (#168), and eager Rapier chunk loading (#169).

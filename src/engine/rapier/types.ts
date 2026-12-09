@@ -71,6 +71,8 @@ export type RigidBodyDescBuilder = {
   setTranslation: (x: number, y: number, z: number) => RigidBodyDescBuilder;
   setLinvel?: (x: number, y: number, z: number) => RigidBodyDescBuilder;
   setTranslationRaw?: (x: number, y: number, z: number) => RigidBodyDescBuilder;
+  setCanSleep?: (canSleep: boolean) => RigidBodyDescBuilder;
+  setLinearDamping?: (damping: number) => RigidBodyDescBuilder;
 };
 
 /**

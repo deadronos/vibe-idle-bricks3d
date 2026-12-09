@@ -334,7 +334,8 @@ describe('FrameManager Rapier lifecycle', () => {
           {
             ...makeBall('transient-ball'),
             position: [-1, 0, 0],
-            velocity: [120, 0, 0],
+            // Store velocity is in units per 60 Hz frame; 2 * 60 = 120 units/sec (1 unit per 1/120s substep).
+            velocity: [2, 0, 0],
             radius: 0.5,
           },
         ],

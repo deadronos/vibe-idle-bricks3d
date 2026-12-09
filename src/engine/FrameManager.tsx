@@ -15,6 +15,38 @@ import {
 } from './physics/utils';
 
 /**
+ * Store ball velocities are authored in units per 60 Hz frame (see `stepBallFrame` in
+ * `collision.ts`, which multiplies by `clampDelta(delta) * 60`). Rapier linear velocities
+ * are in units per second, so convert at the FrameManager <-> Rapier boundary.
+ */
+const RAPIER_VELOCITY_SCALE = 60;
+const MIN_RAPIER_SPEED_SQ = 1e-8;
+
+const toRapierBall = (ball: Ball): Ball => ({
+  ...ball,
+  velocity: [
+    ball.velocity[0] * RAPIER_VELOCITY_SCALE,
+    ball.velocity[1] * RAPIER_VELOCITY_SCALE,
+    ball.velocity[2] * RAPIER_VELOCITY_SCALE,
+  ],
+});
+
+const fromRapierVelocity = (
+  velocity: [number, number, number],
+  fallback: [number, number, number]
+): [number, number, number] => {
+  const speedSq = velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2];
+  if (!Number.isFinite(speedSq) || speedSq <= MIN_RAPIER_SPEED_SQ) {
+    return fallback;
+  }
+  return [
+    velocity[0] / RAPIER_VELOCITY_SCALE,
+    velocity[1] / RAPIER_VELOCITY_SCALE,
+    velocity[2] / RAPIER_VELOCITY_SCALE,
+  ];
+};
+
+/**
  * Component that manages the game loop and physics simulation.
  * Handles both the legacy collision system and the Rapier physics engine.
  * Synchronizes physics state with the Zustand store.
@@ -166,7 +198,7 @@ export function FrameManager() {
 
               for (const b of current.balls) {
                 try {
-                  if (w.addBall(b) !== false) regBallIds.current.add(b.id);
+                  if (w.addBall(toRapierBall(b)) !== false) regBallIds.current.add(b.id);
                 } catch (e) {
                   void e;
                 }
@@ -228,7 +260,7 @@ export function FrameManager() {
         for (const b of balls) {
           if (!regBallIds.current.has(b.id)) {
             try {
-              if (w.addBall(b) !== false) regBallIds.current.add(b.id);
+              if (w.addBall(toRapierBall(b)) !== false) regBallIds.current.add(b.id);
             } catch (e) {
               void e;
             }
@@ -331,7 +363,7 @@ export function FrameManager() {
               return {
                 ...b,
                 position: [s.position[0], s.position[1], s.position[2]] as [number, number, number],
-                velocity: [s.velocity[0], s.velocity[1], s.velocity[2]] as [number, number, number],
+                velocity: fromRapierVelocity(s.velocity, b.velocity),
               };
             });
 

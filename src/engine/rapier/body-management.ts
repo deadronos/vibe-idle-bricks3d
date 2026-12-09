@@ -127,6 +127,12 @@ export function createBodyManager(rapier: RapierModule, runtime: RapierWorldRunt
     if (typeof descBuilder.setLinvel === 'function') {
       descBuilder.setLinvel(b.velocity[0], b.velocity[1], b.velocity[2]);
     }
+    if (typeof descBuilder.setCanSleep === 'function') {
+      descBuilder.setCanSleep(false);
+    }
+    if (typeof descBuilder.setLinearDamping === 'function') {
+      descBuilder.setLinearDamping(0);
+    }
 
     const body = runtime.createRigidBody(descBuilder) as RapierBody | undefined;
 
