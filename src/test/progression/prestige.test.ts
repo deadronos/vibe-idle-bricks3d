@@ -48,6 +48,7 @@ describe('prestige slice', () => {
       const result = updater(state);
 
       expect(result.vibeCrystals).toBe(5);
+      expect(result.totalVibeCrystalsEarned).toBe(5);
       expect(result.prestigeLevel).toBe(1);
       expect(result.prestigeMultiplier).toBe(2.25); // 1 + 5 * 0.25
       expect(result.unlockedAchievements).toBe(state.unlockedAchievements);
@@ -72,6 +73,35 @@ describe('prestige slice', () => {
       const result = updater(state);
 
       expect(result).toBe(state);
+    });
+  });
+
+  describe('purchasePrestigePerk', () => {
+    it('should deduct vibeCrystals without lowering prestigeMultiplier or totalVibeCrystalsEarned', () => {
+      const mockSet = vi.fn();
+      const mockGet = vi.fn();
+      const slice = createPrestigeSlice(mockSet, mockGet, {} as never);
+
+      const state = {
+        vibeCrystals: 10,
+        totalVibeCrystalsEarned: 10,
+        prestigeMultiplier: 3.5,
+        prestigePerks: {
+          startingBalls: 0,
+          offlineEfficiency: 0,
+          critMultiplier: 0,
+          autoUpgrade: 0,
+        },
+      };
+
+      slice.purchasePrestigePerk('startingBalls');
+      const updater = mockSet.mock.calls[0][0];
+      const result = updater(state);
+
+      expect(result.vibeCrystals).toBe(7);
+      expect(result.prestigePerks.startingBalls).toBe(1);
+      expect(result.prestigeMultiplier).toBeUndefined();
+      expect(result.totalVibeCrystalsEarned).toBeUndefined();
     });
   });
 });

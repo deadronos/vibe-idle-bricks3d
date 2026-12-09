@@ -25,6 +25,7 @@ const makeState = (overrides: Partial<GameState> = {}): GameState => ({
   settings: { enableBloom: true, enableShadows: true, enableSound: true, enableParticles: true },
   // Prestige / meta
   vibeCrystals: 0,
+  totalVibeCrystalsEarned: 0,
   prestigeLevel: 0,
   prestigeMultiplier: 1,
   prestigePerks: { startingBalls: 0, offlineEfficiency: 0, critMultiplier: 0, autoUpgrade: 0 },
