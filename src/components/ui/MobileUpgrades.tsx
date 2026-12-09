@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '../../store/gameStore';
-import { getRemainingBallCapacity, MAX_BALL_COUNT, MAX_BALL_SPEED } from '../../store/constants';
+import { getUpgradePreview } from '../../store/slices/progression/upgrades';
 import { PrestigeModal } from './PrestigeModal';
 import { UpgradesList } from './UpgradesList';
+import { formatUpgradeAriaLabel, formatUpgradeStat } from './upgradeDisplay';
 import type { BuyMultiplier } from '../../store/types';
 
 /**
@@ -13,11 +14,15 @@ import type { BuyMultiplier } from '../../store/types';
  */
 export function MobileUpgrades() {
   const score = useGameStore((state) => state.score);
+  const clickDamage = useGameStore((state) => state.clickDamage);
+  const clickDamageLevel = useGameStore((state) => state.clickDamageLevel);
+  const ballDamage = useGameStore((state) => state.ballDamage);
+  const ballDamageLevel = useGameStore((state) => state.ballDamageLevel);
   const ballCount = useGameStore((state) => state.ballCount);
-  const hasRemainingBallCapacity = useGameStore(
-    (state) => getRemainingBallCapacity(state.balls.length, state.ballSpawnQueue) > 0
-  );
+  const ballsLength = useGameStore((state) => state.balls.length);
+  const ballSpawnQueue = useGameStore((state) => state.ballSpawnQueue);
   const ballSpeed = useGameStore((state) => state.ballSpeed);
+  const critChance = useGameStore((state) => state.critChance);
   const vibeCrystals = useGameStore((state) => state.vibeCrystals);
   const buyMultiplier = useGameStore((state) => state.buyMultiplier || 1);
   const setBuyMultiplier = useGameStore((state) => state.setBuyMultiplier);
@@ -26,9 +31,23 @@ export function MobileUpgrades() {
   const upgradeBallSpeed = useGameStore((state) => state.upgradeBallSpeed);
   const upgradeBallCount = useGameStore((state) => state.upgradeBallCount);
 
-  const damageCost = useGameStore((state) => state.getBallDamageCost());
-  const speedCost = useGameStore((state) => state.getBallSpeedCost());
-  const ballCost = useGameStore((state) => state.getBallCountCost());
+  const previewState = {
+    score,
+    buyMultiplier,
+    clickDamage,
+    clickDamageLevel,
+    ballDamage,
+    ballDamageLevel,
+    ballSpeed,
+    ballCount,
+    balls: { length: ballsLength },
+    ballSpawnQueue,
+    critChance,
+  };
+
+  const damagePreview = getUpgradePreview('ballDamage', previewState);
+  const speedPreview = getUpgradePreview('ballSpeed', previewState);
+  const ballPreview = getUpgradePreview('ballCount', previewState);
 
   const [open, setOpen] = useState(false);
   const [showPrestige, setShowPrestige] = useState(false);
@@ -102,28 +121,56 @@ export function MobileUpgrades() {
     <>
       <div className="quick-upgrades-row" role="toolbar" aria-label="Quick upgrades">
         <button
-          className="upgrade-button quick-upgrade"
+          className={`upgrade-button quick-upgrade${
+            damagePreview.disabledReason ? ` upgrade-button--${damagePreview.disabledReason}` : ''
+          }`}
           onClick={() => upgradeBallDamage()}
-          disabled={score < damageCost}
-          aria-label={`Upgrade Ball Damage — costs ${damageCost.toLocaleString()} points`}
+          disabled={damagePreview.disabled}
+          data-disabled-reason={damagePreview.disabledReason ?? undefined}
+          aria-label={formatUpgradeAriaLabel(
+            'Upgrade Ball Damage',
+            damagePreview,
+            formatUpgradeStat('ballDamage', damagePreview)
+          )}
         >
-          ⚔️
+          <span>⚔️</span>
+          <span className="quick-upgrade-qty">+{damagePreview.quantity}</span>
         </button>
         <button
-          className="upgrade-button quick-upgrade"
+          className={`upgrade-button quick-upgrade${
+            speedPreview.disabledReason ? ` upgrade-button--${speedPreview.disabledReason}` : ''
+          }`}
           onClick={() => upgradeBallSpeed()}
-          disabled={score < speedCost || ballSpeed >= MAX_BALL_SPEED}
-          aria-label={`Upgrade Ball Speed — costs ${speedCost.toLocaleString()} points`}
+          disabled={speedPreview.disabled}
+          data-disabled-reason={speedPreview.disabledReason ?? undefined}
+          aria-label={formatUpgradeAriaLabel(
+            'Upgrade Ball Speed',
+            speedPreview,
+            formatUpgradeStat('ballSpeed', speedPreview)
+          )}
         >
-          💨
+          <span>💨</span>
+          <span className="quick-upgrade-qty">
+            {speedPreview.isCapped ? 'MAX' : `+${speedPreview.quantity}`}
+          </span>
         </button>
         <button
-          className="upgrade-button quick-upgrade"
+          className={`upgrade-button quick-upgrade${
+            ballPreview.disabledReason ? ` upgrade-button--${ballPreview.disabledReason}` : ''
+          }`}
           onClick={() => upgradeBallCount()}
-          disabled={score < ballCost || ballCount >= MAX_BALL_COUNT || !hasRemainingBallCapacity}
-          aria-label={`Add Ball — costs ${ballCost.toLocaleString()} points`}
+          disabled={ballPreview.disabled}
+          data-disabled-reason={ballPreview.disabledReason ?? undefined}
+          aria-label={formatUpgradeAriaLabel(
+            'Add Ball',
+            ballPreview,
+            formatUpgradeStat('ballCount', ballPreview)
+          )}
         >
-          🔮
+          <span>🔮</span>
+          <span className="quick-upgrade-qty">
+            {ballPreview.isCapped ? 'MAX' : `+${ballPreview.quantity}`}
+          </span>
         </button>
         <button
           className="upgrade-button quick-upgrade open-drawer"
@@ -182,12 +229,18 @@ export function MobileUpgrades() {
             </div>
 
             <div className="mobile-upgrades-content">
-              <div className="multiplier-selector">
+              <div className="multiplier-selector" role="group" aria-label="Bulk purchase quantity">
                 {multipliers.map((m) => (
                   <button
                     key={m}
                     className={`multiplier-button ${buyMultiplier === m ? 'active' : ''}`}
                     onClick={() => setBuyMultiplier?.(m)}
+                    aria-pressed={buyMultiplier === m}
+                    aria-label={
+                      m === 'max'
+                        ? 'Buy maximum affordable upgrades'
+                        : `Buy ${m} upgrades at a time`
+                    }
                   >
                     {m === 'max' ? 'MAX' : `x${m}`}
                   </button>
