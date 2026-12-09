@@ -373,6 +373,23 @@
   position: absolute;
   bottom: 20px;
   left: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.brick-tap-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brick-target-status {
+  color: #cbd9ee;
+  font-size: 12px;
+  white-space: nowrap;
+  margin-left: 4px;
 }
 
 .control-button {
@@ -387,9 +404,29 @@
   touch-action: manipulation;
 }
 
-.control-button:hover {
+.control-button-icon {
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.control-button-tap {
+  padding: 10px 16px;
+  font-size: 14px;
+}
+
+.control-button:hover:not(:disabled) {
   background: linear-gradient(135deg, rgba(74, 144, 226, 0.5), rgba(74, 144, 226, 0.2));
   border-color: #4a90e2;
+}
+
+.control-button:focus-visible {
+  outline: 2px solid #9ecbff;
+  outline-offset: 2px;
+}
+
+.control-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .control-button.paused {

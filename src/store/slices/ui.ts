@@ -1,4 +1,4 @@
-import type { GameActions, GameDataState, GameEntitiesState, GameSettings } from '../types';
+import type { Brick, GameActions, GameDataState, GameEntitiesState, GameSettings } from '../types';
 import type { GameStoreSlice } from './types';
 
 /**
@@ -43,6 +43,9 @@ type UiActions = Pick<
   | 'setRapierActive'
   | 'setRapierInitError'
   | 'setBuyMultiplier'
+  | 'setTargetedBrickId'
+  | 'cycleTargetBrick'
+  | 'tapTargetedBrick'
 >;
 
 /**
@@ -50,9 +53,30 @@ type UiActions = Pick<
  */
 type UiState = Pick<
   GameEntitiesState,
-  'isPaused' | 'useRapierPhysics' | 'rapierActive' | 'rapierInitError' | 'buyMultiplier'
+  | 'isPaused'
+  | 'useRapierPhysics'
+  | 'rapierActive'
+  | 'rapierInitError'
+  | 'buyMultiplier'
+  | 'targetedBrickId'
+  | 'tapAnnouncement'
 > &
   Pick<GameDataState, 'latestAnnouncement'>;
+
+/**
+ * Resolves the currently targeted brick, falling back to the first live brick.
+ */
+export function resolveTargetBrick(
+  bricks: Brick[],
+  targetedBrickId: string | null | undefined
+): Brick | null {
+  if (bricks.length === 0) return null;
+  if (targetedBrickId) {
+    const match = bricks.find((brick) => brick.id === targetedBrickId);
+    if (match) return match;
+  }
+  return bricks[0] ?? null;
+}
 
 /**
  * Represents the capabilities and characteristics of the user's device.
@@ -161,13 +185,15 @@ export const computeGraphicsSettings = (
  * @param {Function} set - The Zustand set function.
  * @returns {UiActions & UiState} The UI slice state and actions.
  */
-export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
+export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => ({
   isPaused: false,
   useRapierPhysics: true,
   rapierActive: false,
   rapierInitError: null,
   latestAnnouncement: null,
   buyMultiplier: 1,
+  targetedBrickId: null,
+  tapAnnouncement: null,
 
   togglePause: () =>
     set((state) => ({
@@ -235,4 +261,61 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
     set(() => ({ rapierActive: active, rapierInitError: active ? null : undefined })),
   setRapierInitError: (msg) => set(() => ({ rapierInitError: msg })),
   setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
+  setTargetedBrickId: (id) => set(() => ({ targetedBrickId: id })),
+  cycleTargetBrick: (direction = 1) => {
+    const state = get();
+    if (state.isPaused) {
+      set(() => ({ tapAnnouncement: 'Cannot select brick while paused.' }));
+      return;
+    }
+    if (state.bricks.length === 0) {
+      set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available.' }));
+      return;
+    }
+
+    const current = resolveTargetBrick(state.bricks, state.targetedBrickId);
+    const currentIndex = current ? state.bricks.findIndex((brick) => brick.id === current.id) : 0;
+    const nextIndex = (currentIndex + direction + state.bricks.length) % state.bricks.length;
+    const nextBrick = state.bricks[nextIndex];
+    if (!nextBrick) return;
+
+    set(() => ({
+      targetedBrickId: nextBrick.id,
+      tapAnnouncement: `Targeted ${nextBrick.type} brick, ${Math.ceil(nextBrick.health)} of ${Math.ceil(nextBrick.maxHealth)} HP (${nextIndex + 1} of ${state.bricks.length}).`,
+    }));
+  },
+  tapTargetedBrick: () => {
+    const state = get();
+    if (state.isPaused) {
+      set(() => ({ tapAnnouncement: 'Cannot tap brick while paused.' }));
+      return;
+    }
+
+    const target = resolveTargetBrick(state.bricks, state.targetedBrickId);
+    if (!target) {
+      set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available to tap.' }));
+      return;
+    }
+
+    const damage = state.clickDamage ?? 1;
+    state.clickBrick(target.id);
+
+    const nextState = get();
+    const remaining = nextState.bricks.find((brick) => brick.id === target.id);
+    if (remaining) {
+      set(() => ({
+        targetedBrickId: remaining.id,
+        tapAnnouncement: `Tapped ${remaining.type} brick for ${damage} damage, ${Math.ceil(remaining.health)} HP remaining.`,
+      }));
+      return;
+    }
+
+    const nextTarget = resolveTargetBrick(nextState.bricks, null);
+    set(() => ({
+      targetedBrickId: nextTarget?.id ?? null,
+      tapAnnouncement: nextTarget
+        ? `Destroyed ${target.type} brick for ${damage} damage. Next target: ${nextTarget.type} brick, ${Math.ceil(nextTarget.health)} of ${Math.ceil(nextTarget.maxHealth)} HP.`
+        : `Destroyed ${target.type} brick for ${damage} damage. Wave cleared!`,
+    }));
+  },
 });
