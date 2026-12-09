@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { ReactElement } from 'react';
-import { ParticleSystem } from '../components/effects/ParticleSystem';
+import {
+  PARTICLE_BUDGET_PER_WINDOW,
+  PARTICLE_BUDGET_WINDOW_MS,
+  ParticleSystem,
+} from '../components/effects/ParticleSystem';
+import { buildInitialState, useGameStore } from '../store';
 import { effectBus, type EffectEvent } from '../systems/EffectEventBus';
 
 const hooks = vi.hoisted(() => ({
@@ -48,11 +53,13 @@ describe('ParticleSystem', () => {
     hooks.frame = undefined;
     hooks.cleanups.length = 0;
     hooks.mesh = undefined;
+    useGameStore.setState(buildInitialState());
   });
 
   afterEach(() => {
     hooks.cleanups.forEach((cleanup) => cleanup());
     hooks.mesh?.dispose();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -129,5 +136,60 @@ describe('ParticleSystem', () => {
       emissive: '#ffffff',
       emissiveIntensity: 2,
     });
+  });
+
+  it('caps rapid hit bursts to the per-window particle budget and resets after the window', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    renderSystem(500);
+    const mesh = hooks.mesh!;
+    const setColorAt = vi.spyOn(mesh, 'setColorAt');
+
+    for (let i = 0; i < 40; i++) {
+      effectBus.emit({ type: 'brick_hit', position: [0, 0, 0], color: '#00ffff' });
+    }
+    step(0);
+    expect(setColorAt).toHaveBeenCalledTimes(PARTICLE_BUDGET_PER_WINDOW);
+
+    // Additional hits in the same window are dropped.
+    effectBus.emit({ type: 'brick_destroy', position: [0, 0, 0], color: '#ff00ff' });
+    step(0);
+    expect(setColorAt).toHaveBeenCalledTimes(PARTICLE_BUDGET_PER_WINDOW * 2);
+
+    // Advancing past the window restores the budget.
+    vi.advanceTimersByTime(PARTICLE_BUDGET_WINDOW_MS + 1);
+    setColorAt.mockClear();
+    effectBus.emit({ type: 'brick_hit', position: [0, 0, 0], color: '#00ffff' });
+    step(0);
+    expect(setColorAt).toHaveBeenCalledTimes(PARTICLE_BUDGET_PER_WINDOW + 3);
+  });
+
+  it('scales spawned particles by effectsIntensity and caps collateral counts', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    renderSystem(500);
+    const mesh = hooks.mesh!;
+    const setColorAt = vi.spyOn(mesh, 'setColorAt');
+
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, effectsIntensity: 0 },
+    });
+    effectBus.emit({ type: 'brick_destroy', position: [0, 0, 0], color: '#ffffff' });
+    step(0);
+    expect(setColorAt).not.toHaveBeenCalled();
+
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, effectsIntensity: 0.5 },
+    });
+    effectBus.emit({
+      type: 'brick_hit',
+      position: [0, 0, 0],
+      color: '#ffaa00',
+      source: 'splash',
+      collateralCount: 20,
+    });
+    step(0);
+    // Collateral brick_hit rawCount is capped at 6; at 0.5 intensity -> 3 particles.
+    expect(setColorAt).toHaveBeenCalledTimes(3);
   });
 });

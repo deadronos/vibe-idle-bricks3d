@@ -739,6 +739,27 @@ button:focus,
   accent-color: #4a90e2;
 }
 
+.setting-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setting-slider label {
+  justify-content: space-between;
+}
+
+.setting-slider-value {
+  font-variant-numeric: tabular-nums;
+  color: #8ab4f8;
+}
+
+.setting-slider input[type='range'] {
+  width: 100%;
+  cursor: pointer;
+  accent-color: #4a90e2;
+}
+
 .settings-grid select {
   width: 100%;
   padding: 8px 10px;

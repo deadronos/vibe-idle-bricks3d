@@ -1,11 +1,20 @@
 import { useRef, useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useGameStore } from '../../store';
 import { effectBus, type EffectEvent } from '../../systems/EffectEventBus';
 
 // default count if not provided via props
 const DEFAULT_MAX_PARTICLES = 1000;
 const PARTICLE_LIFE = 1.0; // seconds
+
+/** Sliding window duration (ms) for particle spawn rate budgeting. */
+export const PARTICLE_BUDGET_WINDOW_MS = 100;
+/** Maximum particles spawned per budget window at full effects intensity. */
+export const PARTICLE_BUDGET_PER_WINDOW = 60;
+
+const clampUnit = (value: number): number =>
+  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 
 /**
  * Props for the ParticleSystem component.
@@ -28,6 +37,8 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const activeCount = useRef(0);
   const freeIndices = useRef<number[]>([]);
+  const budgetWindowStart = useRef(0);
+  const budgetWindowSpawned = useRef(0);
 
   // Particle state
   const particles = useRef<
@@ -67,31 +78,66 @@ export function ParticleSystem({ maxParticles = DEFAULT_MAX_PARTICLES }: Particl
 
   useEffect(() => {
     const handleEffect = (event: EffectEvent) => {
-      if (event.type === 'brick_destroy' || event.type === 'brick_hit') {
-        const count = event.type === 'brick_destroy' ? 15 : 3;
-        const speed = event.type === 'brick_destroy' ? 5 : 2;
+      if (event.type !== 'brick_destroy' && event.type !== 'brick_hit') return;
 
-        for (let i = 0; i < count; i++) {
-          const index = freeIndices.current.pop();
-          if (index === undefined) break;
-          const particle = particles.current[index];
+      const intensity = clampUnit(useGameStore.getState().settings.effectsIntensity ?? 1);
+      if (intensity <= 0) return;
 
-          particle.active = true;
-          activeCount.current += 1;
-          particle.life = PARTICLE_LIFE;
-          particle.position.set(...event.position);
-          particle.color.set(event.color);
+      const isCollateral = event.source === 'splash' || event.source === 'explosive';
+      const collateralCount = Math.max(1, event.collateralCount ?? 1);
 
-          // Random velocity
-          const theta = Math.random() * Math.PI * 2;
-          const phi = Math.random() * Math.PI;
-          particle.velocity
-            .set(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
-            .multiplyScalar(Math.random() * speed);
-
-          particle.scale = Math.random() * 0.3 + 0.1;
-        }
+      let rawCount: number;
+      let speed: number;
+      if (event.type === 'brick_destroy') {
+        rawCount = isCollateral ? Math.min(18, 8 + collateralCount * 2) : 15;
+        speed = isCollateral ? 4.5 : 5;
+      } else {
+        rawCount = isCollateral
+          ? Math.min(6, 2 + Math.floor(collateralCount / 2))
+          : event.critical
+            ? 5
+            : 3;
+        speed = isCollateral ? 2.5 : event.critical ? 2.8 : 2;
       }
+
+      const desiredCount = Math.round(rawCount * intensity);
+      if (desiredCount <= 0) return;
+
+      const now = performance.now();
+      if (now - budgetWindowStart.current >= PARTICLE_BUDGET_WINDOW_MS) {
+        budgetWindowStart.current = now;
+        budgetWindowSpawned.current = 0;
+      }
+
+      const windowBudget = Math.max(0, Math.round(PARTICLE_BUDGET_PER_WINDOW * intensity));
+      const remainingBudget = Math.max(0, windowBudget - budgetWindowSpawned.current);
+      const count = Math.min(desiredCount, remainingBudget);
+      if (count <= 0) return;
+
+      let spawned = 0;
+      for (let i = 0; i < count; i++) {
+        const index = freeIndices.current.pop();
+        if (index === undefined) break;
+        const particle = particles.current[index];
+
+        particle.active = true;
+        activeCount.current += 1;
+        spawned += 1;
+        particle.life = PARTICLE_LIFE;
+        particle.position.set(...event.position);
+        particle.color.set(event.color);
+
+        // Random velocity
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        particle.velocity
+          .set(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
+          .multiplyScalar(Math.random() * speed);
+
+        particle.scale = Math.random() * 0.3 + 0.1;
+      }
+
+      budgetWindowSpawned.current += spawned;
     };
 
     return effectBus.subscribe(handleEffect);

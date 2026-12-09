@@ -103,7 +103,9 @@ const normalizeSettings = (value: unknown, fallback: GameSettings): GameSettings
     enableBloom: booleanValue('enableBloom', fallback.enableBloom),
     enableShadows: booleanValue('enableShadows', fallback.enableShadows),
     enableSound: booleanValue('enableSound', fallback.enableSound),
+    soundVolume: finiteNumber(settings.soundVolume, fallback.soundVolume ?? 1, 0, 1),
     enableParticles: booleanValue('enableParticles', fallback.enableParticles),
+    effectsIntensity: finiteNumber(settings.effectsIntensity, fallback.effectsIntensity ?? 1, 0, 1),
     enableFullRigidPhysics: booleanOptional(
       'enableFullRigidPhysics',
       fallback.enableFullRigidPhysics
@@ -119,7 +121,9 @@ const currentSettings = (current: Partial<GameState>): GameSettings => ({
   enableBloom: current.settings?.enableBloom ?? true,
   enableShadows: current.settings?.enableShadows ?? true,
   enableSound: current.settings?.enableSound ?? true,
+  soundVolume: current.settings?.soundVolume ?? 1,
   enableParticles: current.settings?.enableParticles ?? true,
+  effectsIntensity: current.settings?.effectsIntensity ?? 1,
   enableFullRigidPhysics: current.settings?.enableFullRigidPhysics,
   graphicsQuality: current.settings?.graphicsQuality ?? 'auto',
   compactHudEnabled: current.settings?.compactHudEnabled,

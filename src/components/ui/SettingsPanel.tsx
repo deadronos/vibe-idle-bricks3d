@@ -35,6 +35,8 @@ export function SettingsPanel({
   const settings = useGameStore((state) => state.settings);
   const toggleSetting = useGameStore((state) => state.toggleSetting);
   const setGraphicsQuality = useGameStore((state) => state.setGraphicsQuality);
+  const setSoundVolume = useGameStore((state) => state.setSoundVolume);
+  const setEffectsIntensity = useGameStore((state) => state.setEffectsIntensity);
   const resetGame = useGameStore((state) => state.resetGame);
   const useRapierPhysics = useGameStore((state) => state.useRapierPhysics ?? false);
   const rapierActive = useGameStore((state) => state.rapierActive ?? false);
@@ -48,7 +50,9 @@ export function SettingsPanel({
     enableBloom: 'Bloom',
     enableShadows: 'Shadows',
     enableSound: 'Sound',
+    soundVolume: 'Sound Volume',
     enableParticles: 'Particles',
+    effectsIntensity: 'Effects Intensity',
     enableFullRigidPhysics: 'Full Rigid Physics (Rapier)',
     compactHudEnabled: 'Compact HUD',
     graphicsQuality: 'Graphics Quality',
@@ -262,6 +266,51 @@ export function SettingsPanel({
               <input type="checkbox" checked={showPerfOverlay} onChange={onTogglePerfOverlay} />
               Show FPS / Performance Overlay
             </label>
+          </div>
+
+          <div className="setting-item setting-slider">
+            <label htmlFor="sound-volume">
+              <span>Sound Volume</span>
+              <span className="setting-slider-value">
+                {Math.round((settings.soundVolume ?? 1) * 100)}%
+              </span>
+            </label>
+            <input
+              id="sound-volume"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.soundVolume ?? 1}
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={settings.soundVolume ?? 1}
+              aria-valuetext={`${Math.round((settings.soundVolume ?? 1) * 100)}%`}
+              disabled={!settings.enableSound}
+              onChange={(e) => setSoundVolume?.(Number(e.target.value))}
+            />
+          </div>
+
+          <div className="setting-item setting-slider">
+            <label htmlFor="effects-intensity">
+              <span>Effects Intensity</span>
+              <span className="setting-slider-value">
+                {Math.round((settings.effectsIntensity ?? 1) * 100)}%
+              </span>
+            </label>
+            <input
+              id="effects-intensity"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.effectsIntensity ?? 1}
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={settings.effectsIntensity ?? 1}
+              aria-valuetext={`${Math.round((settings.effectsIntensity ?? 1) * 100)}%`}
+              onChange={(e) => setEffectsIntensity?.(Number(e.target.value))}
+            />
           </div>
 
           <div className="setting-item">

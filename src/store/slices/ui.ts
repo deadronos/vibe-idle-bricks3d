@@ -38,6 +38,8 @@ type UiActions = Pick<
   | 'togglePause'
   | 'toggleSetting'
   | 'setGraphicsQuality'
+  | 'setSoundVolume'
+  | 'setEffectsIntensity'
   | 'announce'
   | 'setUseRapierPhysics'
   | 'setRapierActive'
@@ -254,6 +256,28 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => 
           settings: nextSettings,
           useRapierPhysics: enabled,
           ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
+        };
+      }),
+
+    setSoundVolume: (value) =>
+      set((state) => {
+        const clamped = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+        return {
+          settings: {
+            ...state.settings,
+            soundVolume: Math.round(clamped * 100) / 100,
+          },
+        };
+      }),
+
+    setEffectsIntensity: (value) =>
+      set((state) => {
+        const clamped = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+        return {
+          settings: {
+            ...state.settings,
+            effectsIntensity: Math.round(clamped * 100) / 100,
+          },
         };
       }),
 

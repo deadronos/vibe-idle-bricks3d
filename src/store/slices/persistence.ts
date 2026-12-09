@@ -77,6 +77,8 @@ export const buildInitialState = (): GameDataState & GameEntitiesState & Upgrade
   const settings: GameSettings = {
     ...defaultSettingsFlags,
     enableSound: true,
+    soundVolume: 1,
+    effectsIntensity: 1,
     enableFullRigidPhysics: defaultSettingsFlags.enableFullRigidPhysics,
     graphicsQuality: defaultGraphicsQuality,
     compactHudEnabled: detectCompactHud(),

@@ -121,7 +121,9 @@ describe('validators', () => {
       ['enableBloom', false],
       ['enableShadows', false],
       ['enableSound', false],
+      ['soundVolume', 0.5],
       ['enableParticles', false],
+      ['effectsIntensity', 0.5],
       ['enableFullRigidPhysics', false],
       ['graphicsQuality', 'high'],
       ['compactHudEnabled', true],
@@ -205,6 +207,11 @@ describe('validators', () => {
 
     it.each([
       ['settings', 'enableSound', 'yes'],
+      ['settings', 'soundVolume', -0.1],
+      ['settings', 'soundVolume', 1.5],
+      ['settings', 'soundVolume', 'loud'],
+      ['settings', 'effectsIntensity', Number.NaN],
+      ['settings', 'effectsIntensity', 2],
       ['prestigePerks', 'startingBalls', 'one'],
     ] as const)(
       'should classify invalid %s.%s value as non-meaningful',
