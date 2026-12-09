@@ -25,12 +25,16 @@ export function UpgradesPanel() {
     <div className="panel upgrades-panel" role="region" aria-labelledby="upgrades-heading">
       <h2 id="upgrades-heading">Upgrades</h2>
 
-      <div className="multiplier-selector">
+      <div className="multiplier-selector" role="group" aria-label="Bulk purchase quantity">
         {multipliers.map((m) => (
           <button
             key={m}
             className={`multiplier-button ${buyMultiplier === m ? 'active' : ''}`}
             onClick={() => setBuyMultiplier?.(m)}
+            aria-pressed={buyMultiplier === m}
+            aria-label={
+              m === 'max' ? 'Buy maximum affordable upgrades' : `Buy ${m} upgrades at a time`
+            }
           >
             {m === 'max' ? 'MAX' : `x${m}`}
           </button>
