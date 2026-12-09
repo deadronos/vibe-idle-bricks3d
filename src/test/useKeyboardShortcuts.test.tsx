@@ -57,7 +57,32 @@ const controls = [
 
 describe('useKeyboardShortcuts', () => {
   beforeEach(() => {
-    resetToKnownState({ score: 1000, isPaused: false, ballDamage: 1 });
+    resetToKnownState({
+      score: 1000,
+      isPaused: false,
+      ballDamage: 1,
+      clickDamage: 5,
+      bricks: [
+        {
+          id: 'brick-1',
+          position: [0, 0, 0],
+          health: 10,
+          maxHealth: 10,
+          color: '#ff0000',
+          type: 'normal',
+          value: 10,
+        },
+        {
+          id: 'brick-2',
+          position: [1, 0, 0],
+          health: 20,
+          maxHealth: 20,
+          color: '#ffd700',
+          type: 'golden',
+          value: 20,
+        },
+      ],
+    });
   });
 
   it('toggles pause on Space when ordinary page content is focused', () => {
@@ -141,24 +166,74 @@ describe('useKeyboardShortcuts', () => {
     expect(useGameStore.getState().isPaused).toBe(false);
   });
 
-  it.each(['Space', 'KeyU'])('ignores %s while a dialog is open outside it', (code) => {
-    render(
-      <>
-        <ShortcutHarness />
-        <div role="dialog">Settings</div>
-      </>
-    );
+  it.each(['Space', 'KeyU', 'KeyT', 'BracketLeft', 'BracketRight'])(
+    'ignores %s while a dialog is open outside it',
+    (code) => {
+      render(
+        <>
+          <ShortcutHarness />
+          <div role="dialog">Settings</div>
+        </>
+      );
+      const game = screen.getByText('Game');
+      game.focus();
+
+      expect(game).toHaveFocus();
+      const event = pressKey(game, code);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(useGameStore.getState()).toMatchObject({
+        isPaused: false,
+        ballDamage: 1,
+        score: 1000,
+        targetedBrickId: null,
+      });
+    }
+  );
+
+  it('cycles brick targets with BracketRight/BracketLeft and taps with KeyT', () => {
+    render(<ShortcutHarness />);
     const game = screen.getByText('Game');
     game.focus();
 
-    expect(game).toHaveFocus();
-    const event = pressKey(game, code);
+    const nextEvent = pressKey(game, 'BracketRight');
+    expect(nextEvent.defaultPrevented).toBe(true);
+    expect(useGameStore.getState().targetedBrickId).toBe('brick-2');
+    expect(useGameStore.getState().tapAnnouncement).toContain('Targeted golden brick');
 
-    expect(event.defaultPrevented).toBe(false);
-    expect(useGameStore.getState()).toMatchObject({
-      isPaused: false,
-      ballDamage: 1,
-      score: 1000,
+    const tapEvent = pressKey(game, 'KeyT');
+    expect(tapEvent.defaultPrevented).toBe(true);
+    expect(useGameStore.getState().bricks.find((b) => b.id === 'brick-2')?.health).toBe(15);
+    expect(useGameStore.getState().tapAnnouncement).toContain('Tapped golden brick for 5 damage');
+
+    const prevEvent = pressKey(game, 'BracketLeft');
+    expect(prevEvent.defaultPrevented).toBe(true);
+    expect(useGameStore.getState().targetedBrickId).toBe('brick-1');
+  });
+
+  it('does not tap a brick on KeyT while paused', () => {
+    resetToKnownState({
+      isPaused: true,
+      clickDamage: 5,
+      bricks: [
+        {
+          id: 'brick-1',
+          position: [0, 0, 0],
+          health: 10,
+          maxHealth: 10,
+          color: '#ff0000',
+          type: 'normal',
+          value: 10,
+        },
+      ],
     });
+    render(<ShortcutHarness />);
+    const game = screen.getByText('Game');
+    game.focus();
+
+    const tapEvent = pressKey(game, 'KeyT');
+    expect(tapEvent.defaultPrevented).toBe(true);
+    expect(useGameStore.getState().bricks[0].health).toBe(10);
+    expect(useGameStore.getState().tapAnnouncement).toBe('Cannot tap brick while paused.');
   });
 });

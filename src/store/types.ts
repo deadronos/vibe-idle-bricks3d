@@ -153,6 +153,10 @@ export interface GameEntitiesState {
   lastSaveTime?: number;
   /** Multiplier for purchasing multiple upgrades at once. Not persisted. */
   buyMultiplier?: BuyMultiplier;
+  /** Currently targeted brick ID for keyboard tapping. Not persisted. */
+  targetedBrickId?: string | null;
+  /** Ephemeral ARIA announcement for keyboard brick targeting and tapping. */
+  tapAnnouncement?: string | null;
   // Rapier runtime control
   useRapierPhysics?: boolean;
   rapierActive?: boolean;
@@ -209,6 +213,12 @@ export interface GameActions {
   announce?: (msg: string) => void;
   /** Sets the multiplier for purchasing multiple upgrades. */
   setBuyMultiplier?: (multiplier: BuyMultiplier) => void;
+  /** Sets the currently targeted brick ID for keyboard tapping. */
+  setTargetedBrickId?: (id: string | null) => void;
+  /** Cycles the targeted brick forward (1) or backward (-1). */
+  cycleTargetBrick?: (direction?: 1 | -1) => void;
+  /** Applies click damage to the currently targeted brick. */
+  tapTargetedBrick?: () => void;
   // Prestige actions
   performPrestige: () => void;
   getPrestigeReward: () => number;
