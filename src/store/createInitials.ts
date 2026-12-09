@@ -190,13 +190,81 @@ export const getUnlockedBallTypes = (wave: number, existing: BallType[] = []): B
 
 /**
  * Rotates through unlocked ball types so every spawn can differ.
+ * When `existingBalls` is provided, prioritizes any unlocked type not yet present
+ * in the active roster (newest unlock first) before falling back to rotation.
  */
 export const getBallTypeForIndex = (
   unlockedBallTypes: BallType[] | undefined,
-  index: number
+  index: number,
+  existingBalls?: ReadonlyArray<Pick<Ball, 'type'>>
 ): BallType => {
   const pool = unlockedBallTypes?.length ? unlockedBallTypes : (['normal'] as BallType[]);
+  if (existingBalls) {
+    const presentTypes = new Set(existingBalls.map((ball) => ball.type ?? 'normal'));
+    for (let i = pool.length - 1; i >= 0; i--) {
+      if (!presentTypes.has(pool[i])) {
+        return pool[i];
+      }
+    }
+  }
   return pool[Math.abs(index) % pool.length];
+};
+
+/**
+ * Reassigns existing live balls so each newly unlocked ball type is immediately
+ * active in the roster, prioritizing duplicated and basic ('normal') balls.
+ */
+export const reassignBallsForUnlocks = (
+  balls: Ball[],
+  unlockedBallTypes: BallType[],
+  newlyUnlocked: BallType[]
+): Ball[] => {
+  if (newlyUnlocked.length === 0 || balls.length === 0) return balls;
+
+  const nextBalls = balls.map((ball) => ({ ...ball }));
+  const reassignedIndices = new Set<number>();
+
+  for (const targetType of newlyUnlocked) {
+    if (nextBalls.some((ball) => ball.type === targetType)) continue;
+
+    const typeCounts = new Map<BallType, number>();
+    for (const ball of nextBalls) {
+      const ballType = ball.type ?? 'normal';
+      typeCounts.set(ballType, (typeCounts.get(ballType) ?? 0) + 1);
+    }
+
+    let bestIndex = -1;
+    let bestScore = -1;
+
+    for (let i = 0; i < nextBalls.length; i++) {
+      const ballType = nextBalls[i].type ?? 'normal';
+      const count = typeCounts.get(ballType) ?? 1;
+      const isFresh = !reassignedIndices.has(i);
+      const isDuplicated = count > 1;
+      const isNormal = ballType === 'normal';
+      const unlockOrder = unlockedBallTypes.indexOf(ballType);
+      const orderBias = unlockOrder >= 0 ? unlockedBallTypes.length - unlockOrder : 0;
+
+      const score =
+        (isFresh ? 10000 : 0) + (isDuplicated ? 1000 : 0) + (isNormal ? 100 : 0) + orderBias;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
+    }
+
+    if (bestIndex !== -1) {
+      nextBalls[bestIndex] = {
+        ...nextBalls[bestIndex],
+        type: targetType,
+        color: BALL_TYPE_COLORS[targetType],
+      };
+      reassignedIndices.add(bestIndex);
+    }
+  }
+
+  return nextBalls;
 };
 
 /**

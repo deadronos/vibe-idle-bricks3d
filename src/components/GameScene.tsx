@@ -78,16 +78,22 @@ export function GameScene() {
   const rapierActive = useGameStore((state) => state.rapierActive ?? false);
   const regenerateBricks = useGameStore((state) => state.regenerateBricks);
 
-  const { pixelRatio, bloomIntensity, shadowSize, particleCount, computedQuality } =
-    getRenderingOptions(
-      {
-        graphicsQuality,
-        enableBloom,
-        enableShadows,
-        enableParticles,
-      },
-      { adaptiveQuality: adaptiveQualityTier }
-    );
+  const {
+    pixelRatio,
+    bloomIntensity,
+    shadowSize,
+    particleCount,
+    computedQuality,
+    floatingTextCapacity,
+  } = getRenderingOptions(
+    {
+      graphicsQuality,
+      enableBloom,
+      enableShadows,
+      enableParticles,
+    },
+    { adaptiveQuality: adaptiveQualityTier }
+  );
 
   return (
     <div className="game-scene-root">
@@ -103,7 +109,7 @@ export function GameScene() {
           <BallsLayer rapierActive={rapierActive} computedQuality={computedQuality} />
           <BricksLayer bricks={bricks} onRegenerate={regenerateBricks} />
           {enableParticles && particleCount > 0 && <ParticleSystem maxParticles={particleCount} />}
-          <FloatingText />
+          <FloatingText maxLabels={floatingTextCapacity} />
         </SceneSetup>
         {enableBloom && bloomIntensity > 0 && (
           <Suspense fallback={null}>

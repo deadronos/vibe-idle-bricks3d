@@ -25,7 +25,15 @@ export type RenderingOptions = {
   reflectorEnabled: boolean;
   reflectorResolution: number;
   reflectorBlur: [number, number];
+  floatingTextCapacity: number;
 };
+
+/**
+ * Returns the maximum concurrent floating-text capacity for a graphics quality tier.
+ */
+export function getFloatingTextCapacity(quality: QualityTier): number {
+  return quality === 'high' ? 48 : quality === 'medium' ? 24 : 12;
+}
 
 /**
  * Computes rendering parameters based on game settings, device capabilities,
@@ -78,6 +86,7 @@ export function getRenderingOptions(
       ? [150, 50]
       : [300, 100]
     : [0, 0];
+  const floatingTextCapacity = getFloatingTextCapacity(computedQuality);
 
   return {
     computedQuality,
@@ -88,6 +97,7 @@ export function getRenderingOptions(
     reflectorEnabled,
     reflectorResolution,
     reflectorBlur,
+    floatingTextCapacity,
   };
 }
 

@@ -560,6 +560,12 @@
   margin: 2px 0;
 }
 
+/* Mobile onboarding guidance (shown below 768px) */
+.mobile-guidance,
+.mobile-help-button {
+  display: none;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
   .ui-container {
@@ -620,6 +626,70 @@
 
   .instructions {
     display: none;
+  }
+
+  .mobile-help-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-weight: 700;
+  }
+
+  .mobile-help-button.active {
+    border-color: #4a90e2;
+    background: linear-gradient(135deg, rgba(74, 144, 226, 0.45), rgba(74, 144, 226, 0.2));
+  }
+
+  .mobile-guidance {
+    display: block;
+    position: static;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 340px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #e5edf8;
+    background: rgba(10, 14, 22, 0.86);
+    z-index: 110;
+  }
+
+  .mobile-guidance-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .mobile-guidance-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #9ecbff;
+  }
+
+  .mobile-guidance-dismiss {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    color: #e5edf8;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mobile-guidance p {
+    margin: 2px 0;
   }
 }
 

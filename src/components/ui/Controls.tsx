@@ -1,14 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/gameStore';
 import { resolveTargetBrick } from '../../store/slices/ui';
 
 /**
  * Game controls panel and help instructions.
- * Provides buttons to toggle pause/resume and keyboard-accessible brick targeting/tapping.
+ * Provides buttons to toggle pause/resume, keyboard-accessible brick targeting/tapping,
+ * desktop instructions, and dismissible/re-openable mobile onboarding guidance.
  *
  * @returns {JSX.Element} The controls component.
  */
 export function Controls() {
+  const [showMobileGuidance, setShowMobileGuidance] = useState(true);
   const isPaused = useGameStore((state) => state.isPaused);
   const togglePause = useGameStore((state) => state.togglePause);
   const bricks = useGameStore((state) => state.bricks);
@@ -49,6 +51,28 @@ export function Controls() {
 
   return (
     <>
+      {showMobileGuidance && (
+        <div
+          id="mobile-guidance-dialog"
+          className="panel mobile-guidance"
+          role="region"
+          aria-label="Mobile controls help"
+        >
+          <div className="mobile-guidance-header">
+            <span className="mobile-guidance-title">Controls</span>
+            <button
+              type="button"
+              className="mobile-guidance-dismiss"
+              onClick={() => setShowMobileGuidance(false)}
+              aria-label="Dismiss controls help"
+            >
+              ✕
+            </button>
+          </div>
+          <p>Tap bricks to damage • Drag to rotate • Pinch to zoom</p>
+          <p>Use Pause below to pause or resume anytime.</p>
+        </div>
+      )}
       <div className="panel controls-panel">
         <button
           type="button"
@@ -98,6 +122,18 @@ export function Controls() {
             {targetSummary}
           </span>
         </div>
+
+        <button
+          type="button"
+          className={`control-button control-button-icon mobile-help-button ${showMobileGuidance ? 'active' : ''}`}
+          onClick={() => setShowMobileGuidance((visible) => !visible)}
+          aria-label={showMobileGuidance ? 'Hide controls help' : 'Show controls help'}
+          aria-expanded={showMobileGuidance}
+          aria-controls={showMobileGuidance ? 'mobile-guidance-dialog' : undefined}
+          title="Controls help"
+        >
+          ?
+        </button>
 
         <div className="sr-only" role="status" aria-live="polite">
           {tapAnnouncement ?? ''}
