@@ -41,6 +41,7 @@ const createDefaultPersistedState = (): Partial<GameState> => ({
     debugMode: false,
   },
   vibeCrystals: 0,
+  totalVibeCrystalsEarned: 0,
   prestigeLevel: 0,
   prestigeMultiplier: 1,
   lastSaveTime: 1,
@@ -141,6 +142,7 @@ describe('validators', () => {
 
     it.each([
       ['vibeCrystals', 1],
+      ['totalVibeCrystalsEarned', 1],
       ['prestigeLevel', 1],
       ['prestigeMultiplier', 1.25],
     ] as const)('should detect prestige-only %s progress', (field, value) => {

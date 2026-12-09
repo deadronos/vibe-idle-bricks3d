@@ -269,14 +269,35 @@
 }
 
 .upgrade-button:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: not-allowed;
+}
+
+.upgrade-button--maxed:disabled,
+.upgrade-button--capacity:disabled {
+  opacity: 0.72;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.14), rgba(46, 204, 113, 0.08));
+  border-color: rgba(255, 215, 0, 0.45);
+}
+
+.upgrade-button--insufficient-score:disabled {
+  opacity: 0.45;
+  border-color: rgba(255, 107, 107, 0.35);
 }
 
 .upgrade-info {
   display: flex;
   flex-direction: column;
+  width: 100%;
   gap: 4px;
+}
+
+.upgrade-header,
+.upgrade-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .upgrade-name {
@@ -284,9 +305,57 @@
   font-weight: bold;
 }
 
+.upgrade-qty {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(74, 144, 226, 0.25);
+  color: #b7d7ff;
+}
+
+.upgrade-button--maxed .upgrade-qty,
+.upgrade-button--capacity .upgrade-qty {
+  background: rgba(255, 215, 0, 0.2);
+  color: #ffd700;
+}
+
+.upgrade-stat {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
 .upgrade-cost {
   font-size: 12px;
   color: #4a90e2;
+  font-weight: 600;
+}
+
+.upgrade-button--maxed .upgrade-cost,
+.upgrade-button--capacity .upgrade-cost {
+  color: #ffd700;
+}
+
+.upgrade-status {
+  font-size: 11px;
+  text-align: left;
+}
+
+.upgrade-status--insufficient-score {
+  color: #ff8b8b;
+}
+
+.upgrade-status--reaches-cap {
+  color: #7ee787;
+}
+
+.quick-upgrade {
+  gap: 4px;
+}
+
+.quick-upgrade-qty {
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* Prestige Section */

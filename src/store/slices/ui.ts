@@ -178,6 +178,9 @@ export const computeGraphicsSettings = (
       };
 };
 
+/** Duration in milliseconds before an announcement is cleared. */
+const ANNOUNCEMENT_DURATION_MS = 4000;
+
 /**
  * Creates the UI slice of the game store.
  * Manages pause state, settings, announcements, and physics engine state.
@@ -185,137 +188,150 @@ export const computeGraphicsSettings = (
  * @param {Function} set - The Zustand set function.
  * @returns {UiActions & UiState} The UI slice state and actions.
  */
-export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => ({
-  isPaused: false,
-  useRapierPhysics: true,
-  rapierActive: false,
-  rapierInitError: null,
-  latestAnnouncement: null,
-  buyMultiplier: 1,
-  targetedBrickId: null,
-  tapAnnouncement: null,
+export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set, get) => {
+  let announcementTimer: ReturnType<typeof setTimeout> | null = null;
+  let announcementToken = 0;
 
-  togglePause: () =>
-    set((state) => ({
-      isPaused: !state.isPaused,
-    })),
+  return {
+    isPaused: false,
+    useRapierPhysics: true,
+    rapierActive: false,
+    rapierInitError: null,
+    latestAnnouncement: null,
+    buyMultiplier: 1,
+    targetedBrickId: null,
+    tapAnnouncement: null,
 
-  toggleSetting: (key) =>
-    set((state) => {
-      // Runtime guard: only toggle boolean settings
-      if (!BOOLEAN_SETTING_KEYS.has(key)) {
-        console.warn(`toggleSetting: "${key}" is not a toggleable boolean setting`);
-        return {};
-      }
+    togglePause: () =>
+      set((state) => ({
+        isPaused: !state.isPaused,
+      })),
 
-      const settingKey = key as BooleanSettingKeys;
-      const current = state.settings[settingKey] ?? false;
-      const nextSettings: GameSettings = {
-        ...state.settings,
-        [settingKey]: !current,
-      };
+    toggleSetting: (key) =>
+      set((state) => {
+        // Runtime guard: only toggle boolean settings
+        if (!BOOLEAN_SETTING_KEYS.has(key)) {
+          console.warn(`toggleSetting: "${key}" is not a toggleable boolean setting`);
+          return {};
+        }
 
-      if (settingKey === 'enableFullRigidPhysics') {
+        const settingKey = key as BooleanSettingKeys;
+        const current = state.settings[settingKey] ?? false;
+        const nextSettings: GameSettings = {
+          ...state.settings,
+          [settingKey]: !current,
+        };
+
+        if (settingKey === 'enableFullRigidPhysics') {
+          return {
+            settings: nextSettings,
+            useRapierPhysics: !!nextSettings.enableFullRigidPhysics,
+          };
+        }
+
+        return {
+          settings: nextSettings,
+        };
+      }),
+
+    setGraphicsQuality: (value) =>
+      set((state) => {
+        const profile = detectDeviceProfile();
+        const nextSettingsPartial = computeGraphicsSettings(value, profile);
+        const nextSettings: GameSettings = {
+          ...state.settings,
+          ...nextSettingsPartial,
+          graphicsQuality: value,
+        };
+
         return {
           settings: nextSettings,
           useRapierPhysics: !!nextSettings.enableFullRigidPhysics,
         };
+      }),
+
+    announce: (msg: string) => {
+      if (announcementTimer !== null) {
+        clearTimeout(announcementTimer);
+        announcementTimer = null;
       }
 
-      return {
-        settings: nextSettings,
-      };
-    }),
+      const token = ++announcementToken;
+      set(() => ({ latestAnnouncement: msg }));
 
-  setGraphicsQuality: (value) =>
-    set((state) => {
-      const profile = detectDeviceProfile();
-      const nextSettingsPartial = computeGraphicsSettings(value, profile);
-      const nextSettings: GameSettings = {
-        ...state.settings,
-        ...nextSettingsPartial,
-        graphicsQuality: value,
-      };
+      announcementTimer = setTimeout(() => {
+        if (announcementToken !== token) return;
+        announcementTimer = null;
 
-      return {
-        settings: nextSettings,
-        useRapierPhysics: !!nextSettings.enableFullRigidPhysics,
-      };
-    }),
-
-  announce: (msg: string) =>
-    set(() => {
-      const next = { latestAnnouncement: msg };
-      setTimeout(() => {
         try {
-          set(() => ({ latestAnnouncement: null }));
+          set((state) => (state.latestAnnouncement === msg ? { latestAnnouncement: null } : {}));
         } catch {
           // ignore
         }
-      }, 4000);
-      return next;
-    }),
+      }, ANNOUNCEMENT_DURATION_MS);
+    },
 
-  setUseRapierPhysics: (enabled) => set(() => ({ useRapierPhysics: enabled })),
-  setRapierActive: (active) =>
-    set(() => ({ rapierActive: active, rapierInitError: active ? null : undefined })),
-  setRapierInitError: (msg) => set(() => ({ rapierInitError: msg })),
-  setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
-  setTargetedBrickId: (id) => set(() => ({ targetedBrickId: id })),
-  cycleTargetBrick: (direction = 1) => {
-    const state = get();
-    if (state.isPaused) {
-      set(() => ({ tapAnnouncement: 'Cannot select brick while paused.' }));
-      return;
-    }
-    if (state.bricks.length === 0) {
-      set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available.' }));
-      return;
-    }
+    setUseRapierPhysics: (enabled) => set(() => ({ useRapierPhysics: enabled })),
+    setRapierActive: (active) =>
+      set(() => ({ rapierActive: active, rapierInitError: active ? null : undefined })),
+    setRapierInitError: (msg) => set(() => ({ rapierInitError: msg })),
+    setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
+    setTargetedBrickId: (id) => set(() => ({ targetedBrickId: id })),
+    cycleTargetBrick: (direction = 1) => {
+      const state = get();
+      if (state.isPaused) {
+        set(() => ({ tapAnnouncement: 'Cannot select brick while paused.' }));
+        return;
+      }
+      if (state.bricks.length === 0) {
+        set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available.' }));
+        return;
+      }
 
-    const current = resolveTargetBrick(state.bricks, state.targetedBrickId);
-    const currentIndex = current ? state.bricks.findIndex((brick) => brick.id === current.id) : 0;
-    const nextIndex = (currentIndex + direction + state.bricks.length) % state.bricks.length;
-    const nextBrick = state.bricks[nextIndex];
-    if (!nextBrick) return;
+      const current = resolveTargetBrick(state.bricks, state.targetedBrickId);
+      const currentIndex = current ? state.bricks.findIndex((brick) => brick.id === current.id) : 0;
+      const nextIndex = (currentIndex + direction + state.bricks.length) % state.bricks.length;
+      const nextBrick = state.bricks[nextIndex];
+      if (!nextBrick) return;
 
-    set(() => ({
-      targetedBrickId: nextBrick.id,
-      tapAnnouncement: `Targeted ${nextBrick.type} brick, ${Math.ceil(nextBrick.health)} of ${Math.ceil(nextBrick.maxHealth)} HP (${nextIndex + 1} of ${state.bricks.length}).`,
-    }));
-  },
-  tapTargetedBrick: () => {
-    const state = get();
-    if (state.isPaused) {
-      set(() => ({ tapAnnouncement: 'Cannot tap brick while paused.' }));
-      return;
-    }
-
-    const target = resolveTargetBrick(state.bricks, state.targetedBrickId);
-    if (!target) {
-      set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available to tap.' }));
-      return;
-    }
-
-    const damage = state.clickDamage ?? 1;
-    state.clickBrick(target.id);
-
-    const nextState = get();
-    const remaining = nextState.bricks.find((brick) => brick.id === target.id);
-    if (remaining) {
       set(() => ({
-        targetedBrickId: remaining.id,
-        tapAnnouncement: `Tapped ${remaining.type} brick for ${damage} damage, ${Math.ceil(remaining.health)} HP remaining.`,
+        targetedBrickId: nextBrick.id,
+        tapAnnouncement: `Targeted ${nextBrick.type} brick, ${Math.ceil(nextBrick.health)} of ${Math.ceil(nextBrick.maxHealth)} HP (${nextIndex + 1} of ${state.bricks.length}).`,
       }));
-      return;
-    }
+    },
+    tapTargetedBrick: () => {
+      const state = get();
+      if (state.isPaused) {
+        set(() => ({ tapAnnouncement: 'Cannot tap brick while paused.' }));
+        return;
+      }
 
-    const nextTarget = resolveTargetBrick(nextState.bricks, null);
-    set(() => ({
-      targetedBrickId: nextTarget?.id ?? null,
-      tapAnnouncement: nextTarget
-        ? `Destroyed ${target.type} brick for ${damage} damage. Next target: ${nextTarget.type} brick, ${Math.ceil(nextTarget.health)} of ${Math.ceil(nextTarget.maxHealth)} HP.`
-        : `Destroyed ${target.type} brick for ${damage} damage. Wave cleared!`,
-    }));
-  },
-});
+      const target = resolveTargetBrick(state.bricks, state.targetedBrickId);
+      if (!target) {
+        set(() => ({ targetedBrickId: null, tapAnnouncement: 'No bricks available to tap.' }));
+        return;
+      }
+
+      const damage = state.clickDamage ?? 1;
+      state.clickBrick(target.id);
+
+      const nextState = get();
+      const remaining = nextState.bricks.find((brick) => brick.id === target.id);
+      if (remaining) {
+        set(() => ({
+          targetedBrickId: remaining.id,
+          tapAnnouncement: `Tapped ${remaining.type} brick for ${damage} damage, ${Math.ceil(remaining.health)} HP remaining.`,
+        }));
+        return;
+      }
+
+      const nextTarget = resolveTargetBrick(nextState.bricks, null);
+      set(() => ({
+        targetedBrickId: nextTarget?.id ?? null,
+        tapAnnouncement: nextTarget
+          ? `Destroyed ${target.type} brick for ${damage} damage. Next target: ${nextTarget.type} brick, ${Math.ceil(nextTarget.health)} of ${Math.ceil(nextTarget.maxHealth)} HP.`
+          : `Destroyed ${target.type} brick for ${damage} damage. Wave cleared!`,
+      }));
+    },
+  };
+};

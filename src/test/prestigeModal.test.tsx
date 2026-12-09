@@ -79,4 +79,26 @@ describe('PrestigeModal', () => {
     expect(perform).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('keeps displayed multiplier unchanged when purchasing a prestige perk', () => {
+    useGameStore.setState({
+      vibeCrystals: 10,
+      totalVibeCrystalsEarned: 10,
+      prestigeLevel: 1,
+      prestigeMultiplier: 3.5,
+      maxWaveReached: 5,
+    });
+
+    render(<PrestigeModal onClose={() => {}} />);
+
+    expect(screen.getByText('+250%')).toBeDefined();
+    expect(screen.getByText(/New multiplier:/).textContent).toContain('+375%');
+
+    fireEvent.click(screen.getByTestId('buy-perk-startingBalls'));
+
+    expect(useGameStore.getState().vibeCrystals).toBe(7);
+    expect(useGameStore.getState().prestigeMultiplier).toBe(3.5);
+    expect(screen.getByText('+250%')).toBeDefined();
+    expect(screen.getByText(/New multiplier:/).textContent).toContain('+375%');
+  });
 });
