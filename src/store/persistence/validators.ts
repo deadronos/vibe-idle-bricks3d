@@ -81,6 +81,8 @@ const getDefaultSettings = (): GameSettings => {
   return {
     ...defaultGraphicsSettings,
     enableSound: true,
+    soundVolume: 1,
+    effectsIntensity: 1,
     enableFullRigidPhysics: defaultGraphicsSettings.enableFullRigidPhysics,
     graphicsQuality: 'auto',
     compactHudEnabled:
@@ -92,15 +94,22 @@ const getDefaultSettings = (): GameSettings => {
   };
 };
 
+const isUnitInterval = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+
 const isValidSettings = (value: unknown): boolean => {
   const graphicsQualities = new Set(['auto', 'low', 'medium', 'high']);
   const defaultSettings = getDefaultSettings();
 
-  return isValidRecord(value, defaultSettings, (key, setting) =>
-    key === 'graphicsQuality'
-      ? typeof setting === 'string' && graphicsQualities.has(setting)
-      : typeof setting === typeof defaultSettings[key as keyof GameSettings]
-  );
+  return isValidRecord(value, defaultSettings, (key, setting) => {
+    if (key === 'graphicsQuality') {
+      return typeof setting === 'string' && graphicsQualities.has(setting);
+    }
+    if (key === 'soundVolume' || key === 'effectsIntensity') {
+      return isUnitInterval(setting);
+    }
+    return typeof setting === typeof defaultSettings[key as keyof GameSettings];
+  });
 };
 
 const isValidPrestigePerks = (value: unknown): boolean => {

@@ -321,4 +321,55 @@ describe('handleRehydrate', () => {
       })
     );
   });
+
+  it('rehydrates valid soundVolume and effectsIntensity and clamps out-of-range values', () => {
+    handleRehydrate(
+      {
+        settings: {
+          enableBloom: true,
+          enableShadows: true,
+          enableSound: true,
+          soundVolume: 0.45,
+          enableParticles: true,
+          effectsIntensity: 0.6,
+          graphicsQuality: 'auto',
+        },
+      } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settings: expect.objectContaining({
+          soundVolume: 0.45,
+          effectsIntensity: 0.6,
+        }),
+      })
+    );
+
+    mockSetState.mockClear();
+    handleRehydrate(
+      {
+        settings: {
+          enableBloom: true,
+          enableShadows: true,
+          enableSound: true,
+          soundVolume: 2.5,
+          enableParticles: true,
+          effectsIntensity: -0.5,
+          graphicsQuality: 'auto',
+        },
+      } as RehydrateState,
+      mockDeps
+    );
+
+    expect(mockSetState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settings: expect.objectContaining({
+          soundVolume: 1,
+          effectsIntensity: 1,
+        }),
+      })
+    );
+  });
 });

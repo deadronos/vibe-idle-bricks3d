@@ -252,4 +252,29 @@ describe('SettingsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Initialize SAB' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Shutdown SAB' })).not.toBeInTheDocument();
   });
+
+  it('updates and persists soundVolume and effectsIntensity via accessible sliders', () => {
+    renderPanel();
+
+    const volumeSlider = screen.getByLabelText(/Sound Volume/i) as HTMLInputElement;
+    const intensitySlider = screen.getByLabelText(/Effects Intensity/i) as HTMLInputElement;
+
+    expect(volumeSlider).toHaveAttribute('type', 'range');
+    expect(volumeSlider.value).toBe('1');
+    expect(intensitySlider.value).toBe('1');
+
+    fireEvent.change(volumeSlider, { target: { value: '0.35' } });
+    fireEvent.change(intensitySlider, { target: { value: '0.5' } });
+
+    expect(useGameStore.getState().settings.soundVolume).toBe(0.35);
+    expect(useGameStore.getState().settings.effectsIntensity).toBe(0.5);
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    expect(saved.state.settings.soundVolume).toBe(0.35);
+    expect(saved.state.settings.effectsIntensity).toBe(0.5);
+
+    const soundCheckbox = screen.getByLabelText('Sound') as HTMLInputElement;
+    fireEvent.click(soundCheckbox);
+    expect(volumeSlider).toBeDisabled();
+  });
 });

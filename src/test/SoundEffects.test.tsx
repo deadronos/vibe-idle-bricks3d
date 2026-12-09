@@ -2,7 +2,12 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildInitialState, useGameStore } from '../store';
 import { effectBus } from '../systems/EffectEventBus';
-import { SoundEffects } from '../systems/SoundEffects';
+import {
+  AUDIO_BUDGET_WINDOW_MS,
+  AUDIO_MAX_VOICES_PER_WINDOW,
+  COLLATERAL_AUDIO_COOLDOWN_MS,
+  SoundEffects,
+} from '../systems/SoundEffects';
 
 interface MockOscillator {
   type: OscillatorType;
@@ -90,6 +95,7 @@ describe('SoundEffects', () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -237,5 +243,83 @@ describe('SoundEffects', () => {
     expect(audio.resume).toHaveBeenCalledTimes(1);
     expect(oscillators).toHaveLength(0);
     expect(audio.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('scales master gain with soundVolume and mutes at zero volume', async () => {
+    render(<SoundEffects />);
+    await interact();
+
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, soundVolume: 0.4 },
+    });
+    emit('brick_hit');
+    const masterGain = audio.createGain.mock.results[0]?.value;
+    expect(masterGain.gain.value).toBeCloseTo(0.1);
+    expect(oscillators).toHaveLength(1);
+
+    useGameStore.setState({
+      settings: { ...useGameStore.getState().settings, soundVolume: 0 },
+    });
+    emit('brick_hit');
+    expect(oscillators).toHaveLength(1);
+  });
+
+  it('enforces voice budget on dense hit workloads while keeping progression cues', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    render(<SoundEffects />);
+    await interact();
+
+    for (let i = 0; i < 30; i++) {
+      emit('brick_hit');
+    }
+    expect(oscillators).toHaveLength(AUDIO_MAX_VOICES_PER_WINDOW);
+
+    // Progression cues still play even when hit budget is exhausted.
+    emit('upgrade_purchase');
+    expect(oscillators).toHaveLength(AUDIO_MAX_VOICES_PER_WINDOW + 2);
+
+    vi.advanceTimersByTime(AUDIO_BUDGET_WINDOW_MS + 1);
+    emit('brick_hit');
+    expect(oscillators).toHaveLength(AUDIO_MAX_VOICES_PER_WINDOW + 3);
+  });
+
+  it('throttles and softens collateral audio cues', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    render(<SoundEffects />);
+    await interact();
+
+    act(() => {
+      effectBus.emit({
+        type: 'brick_hit',
+        position: [0, 0, 0],
+        color: '#ffaa00',
+        source: 'splash',
+        collateralCount: 6,
+        combo: 4,
+        critical: true,
+      });
+      effectBus.emit({
+        type: 'brick_hit',
+        position: [1, 0, 0],
+        color: '#ffaa00',
+        source: 'explosive',
+        collateralCount: 4,
+      });
+    });
+    expect(oscillators).toHaveLength(1);
+
+    vi.advanceTimersByTime(COLLATERAL_AUDIO_COOLDOWN_MS + 1);
+    act(() => {
+      effectBus.emit({
+        type: 'brick_destroy',
+        position: [1, 0, 0],
+        color: '#ff5500',
+        source: 'explosive',
+        collateralCount: 3,
+      });
+    });
+    expect(oscillators).toHaveLength(2);
   });
 });
