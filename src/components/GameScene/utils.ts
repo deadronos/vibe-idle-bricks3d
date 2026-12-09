@@ -1,6 +1,13 @@
 import type { GameSettings } from '../../store/types';
 
 /**
+ * Returns the maximum concurrent floating-text capacity for a graphics quality tier.
+ */
+export function getFloatingTextCapacity(quality: 'low' | 'medium' | 'high'): number {
+  return quality === 'high' ? 48 : quality === 'medium' ? 24 : 12;
+}
+
+/**
  * Computes rendering parameters based on game settings and device capabilities.
  * Determines shadow resolution, particle count, bloom intensity, and pixel ratio.
  *
@@ -36,7 +43,15 @@ export function getRenderingOptions(settings: Partial<GameSettings> | undefined)
     : 0.0;
   const pixelRatio =
     computedQuality === 'low' ? 0.75 : computedQuality === 'medium' ? 1.0 : Math.min(dpr, 2);
-  return { computedQuality, shadowSize, particleCount, bloomIntensity, pixelRatio };
+  const floatingTextCapacity = getFloatingTextCapacity(computedQuality);
+  return {
+    computedQuality,
+    shadowSize,
+    particleCount,
+    bloomIntensity,
+    pixelRatio,
+    floatingTextCapacity,
+  };
 }
 
 export default getRenderingOptions;

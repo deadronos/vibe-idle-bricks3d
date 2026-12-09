@@ -64,16 +64,17 @@ export function BricksInstanced({ bricks }: BricksInstancedProps) {
         >
           <boxGeometry args={[BRICK_SIZE.x, BRICK_SIZE.y, BRICK_SIZE.z]} />
           {computedQuality === 'low' ? (
-            <meshBasicMaterial color="white" />
+            <meshBasicMaterial color="white" transparent={false} depthWrite />
           ) : type === 'normal' ? (
             <meshStandardMaterial
               emissiveIntensity={0.1}
               metalness={0.3}
               roughness={0.7}
-              transparent
+              transparent={false}
+              depthWrite
             />
           ) : (
-            <meshStandardMaterial {...SPECIAL_MATERIALS[type]} transparent />
+            <meshStandardMaterial {...SPECIAL_MATERIALS[type]} transparent={false} depthWrite />
           )}
         </instancedMesh>
       ))}
