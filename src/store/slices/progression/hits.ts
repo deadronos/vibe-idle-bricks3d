@@ -2,7 +2,11 @@ import type { Vector3Tuple } from 'three';
 import type { GameStoreSlice } from '../types';
 import { effectBus } from '../../../systems/EffectEventBus';
 import { checkAndUnlockAchievements } from '../../achievements';
-import { createInitialBricks, getUnlockedBallTypes } from '../../createInitials';
+import {
+  createInitialBricks,
+  getUnlockedBallTypes,
+  reassignBallsForUnlocks,
+} from '../../createInitials';
 import { getPerkLevel } from '../../prestigePerks';
 import { updateBallDamages } from '../balls';
 import type { BallType, Brick, GameState } from '../../types';
@@ -286,6 +290,13 @@ export const createHitsSlice: GameStoreSlice<{
       }
       if (autoUpgrade > 0) announcements.push(`Autoforge: +${autoUpgrade} damage`);
 
+      const updatedBalls =
+        autoUpgrade > 0 ? updateBallDamages(state.balls, ballDamage) : state.balls;
+      const balls =
+        newlyUnlocked.length > 0
+          ? reassignBallsForUnlocks(updatedBalls, unlockedBallTypes, newlyUnlocked)
+          : updatedBalls;
+
       return {
         bricks: createInitialBricks(nextWave),
         wave: nextWave,
@@ -294,7 +305,7 @@ export const createHitsSlice: GameStoreSlice<{
         unlockedAchievements,
         unlockedBallTypes,
         ballDamage,
-        balls: autoUpgrade > 0 ? updateBallDamages(state.balls, ballDamage) : state.balls,
+        balls,
         latestAnnouncement:
           announcements.length > 0 ? announcements.join(' ') : state.latestAnnouncement,
       };

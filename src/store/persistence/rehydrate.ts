@@ -340,7 +340,10 @@ export const handleRehydrate = (state: unknown, deps: RehydrateDeps): void => {
   const initialBall = createInitialBall(
     restored.ballSpeed,
     restored.ballDamage,
-    getBallTypeForIndex(restored.unlockedBallTypes, 0)
+    getBallTypeForIndex(
+      restored.unlockedBallTypes,
+      Math.max(0, restored.unlockedBallTypes.length - 1)
+    )
   );
 
   useGameStore.setState({

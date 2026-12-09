@@ -16,7 +16,7 @@ import {
 } from '../../constants';
 import { createInitialBall, getBallTypeForIndex } from '../../createInitials';
 import { updateBallDamages, updateBallSpeeds } from '../balls';
-import type { BuyMultiplier, GameState } from '../../types';
+import type { Ball, BuyMultiplier, GameState } from '../../types';
 
 export type UpgradeId = 'clickDamage' | 'ballDamage' | 'ballSpeed' | 'ballCount' | 'critChance';
 
@@ -378,13 +378,16 @@ export const createUpgradesSlice: GameStoreSlice<
       if (preview.disabled || preview.quantity <= 0) return state;
       const ballCount = preview.nextStat;
       const score = state.score - preview.cost;
-      const newBalls = [];
+      const newBalls: Ball[] = [];
       for (let i = 0; i < preview.quantity; i++) {
         newBalls.push(
           createInitialBall(
             state.ballSpeed,
             state.ballDamage,
-            getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i)
+            getBallTypeForIndex(state.unlockedBallTypes, state.balls.length + i, [
+              ...state.balls,
+              ...newBalls,
+            ])
           )
         );
       }
