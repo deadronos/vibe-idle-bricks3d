@@ -41,6 +41,7 @@ type UiActions = Pick<
   | 'announce'
   | 'setUseRapierPhysics'
   | 'setRapierActive'
+  | 'setRapierLoading'
   | 'setRapierInitError'
   | 'setBuyMultiplier'
 >;
@@ -50,7 +51,12 @@ type UiActions = Pick<
  */
 type UiState = Pick<
   GameEntitiesState,
-  'isPaused' | 'useRapierPhysics' | 'rapierActive' | 'rapierInitError' | 'buyMultiplier'
+  | 'isPaused'
+  | 'useRapierPhysics'
+  | 'rapierActive'
+  | 'rapierLoading'
+  | 'rapierInitError'
+  | 'buyMultiplier'
 > &
   Pick<GameDataState, 'latestAnnouncement'>;
 
@@ -163,8 +169,9 @@ export const computeGraphicsSettings = (
  */
 export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
   isPaused: false,
-  useRapierPhysics: true,
+  useRapierPhysics: Boolean(computeGraphicsSettings('auto').enableFullRigidPhysics),
   rapierActive: false,
+  rapierLoading: false,
   rapierInitError: null,
   latestAnnouncement: null,
   buyMultiplier: 1,
@@ -190,9 +197,11 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
       };
 
       if (settingKey === 'enableFullRigidPhysics') {
+        const enabled = Boolean(nextSettings.enableFullRigidPhysics);
         return {
           settings: nextSettings,
-          useRapierPhysics: !!nextSettings.enableFullRigidPhysics,
+          useRapierPhysics: enabled,
+          ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
         };
       }
 
@@ -211,9 +220,11 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
         graphicsQuality: value,
       };
 
+      const enabled = Boolean(nextSettings.enableFullRigidPhysics);
       return {
         settings: nextSettings,
-        useRapierPhysics: !!nextSettings.enableFullRigidPhysics,
+        useRapierPhysics: enabled,
+        ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
       };
     }),
 
@@ -230,9 +241,22 @@ export const createUiSlice: GameStoreSlice<UiActions & UiState> = (set) => ({
       return next;
     }),
 
-  setUseRapierPhysics: (enabled) => set(() => ({ useRapierPhysics: enabled })),
+  setUseRapierPhysics: (enabled) =>
+    set(() => ({
+      useRapierPhysics: enabled,
+      ...(enabled ? { rapierInitError: null } : { rapierLoading: false }),
+    })),
   setRapierActive: (active) =>
-    set(() => ({ rapierActive: active, rapierInitError: active ? null : undefined })),
-  setRapierInitError: (msg) => set(() => ({ rapierInitError: msg })),
+    set((state) => ({
+      rapierActive: active,
+      rapierLoading: active ? false : state.rapierLoading,
+      rapierInitError: active ? null : state.rapierInitError,
+    })),
+  setRapierLoading: (loading) => set(() => ({ rapierLoading: loading })),
+  setRapierInitError: (msg) =>
+    set(() => ({
+      rapierInitError: msg,
+      ...(msg ? { rapierLoading: false } : {}),
+    })),
   setBuyMultiplier: (multiplier) => set(() => ({ buyMultiplier: multiplier })),
 });

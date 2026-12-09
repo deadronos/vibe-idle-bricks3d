@@ -319,6 +319,8 @@ export const handleRehydrate = (state: unknown, deps: RehydrateDeps): void => {
     balls: [initialBall],
     ballSpawnQueue: Math.max(0, restored.ballCount - 1),
     lastBallSpawnTime: 0,
+    useRapierPhysics: Boolean(restored.settings.enableFullRigidPhysics),
+    rapierLoading: false,
     isRehydrated: true,
   });
 };

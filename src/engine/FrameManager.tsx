@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber';
 import type { Ball } from '../store/types';
 import { useGameStore, ARENA_SIZE } from '../store/gameStore';
 import { stepBallFrame } from './collision';
-import { RapierPhysicsSystem } from './rapier/RapierPhysicsSystem';
 import type { RapierWorld, BallState, ContactEvent } from './rapier/rapierWorld';
 import { handleContact } from '../systems/brickBehaviors';
 import {
@@ -33,7 +32,10 @@ export function FrameManager() {
   const hasLoggedMultithreadError = useRef(false);
   const lastBallSyncRef = useRef(0);
 
-  // Refs for Rapier runtime when enabled
+  // Refs for Rapier runtime when enabled (dynamically imported on demand)
+  const rapierSystemRef = useRef<
+    typeof import('./rapier/RapierPhysicsSystem').RapierPhysicsSystem | null
+  >(null);
   const rapierWorldRef = useRef<RapierWorld | null>(null);
   const rapierInitRef = useRef<Promise<RapierWorld> | null>(null);
   const rapierGenerationRef = useRef(0);
@@ -43,9 +45,12 @@ export function FrameManager() {
   const teardownRapier = useCallback(() => {
     rapierGenerationRef.current += 1;
     try {
-      RapierPhysicsSystem.destroy();
+      rapierSystemRef.current?.destroy();
     } catch (e) {
       void e;
+    }
+    if (useGameStore.getState().rapierLoading) {
+      useGameStore.setState({ rapierLoading: false });
     }
     rapierWorldRef.current = null;
     regBallIds.current.clear();
@@ -107,7 +112,17 @@ export function FrameManager() {
       // Initialize Rapier lazily if toggle was enabled but not initialized yet
       if (!rapierWorldRef.current && !rapierInitRef.current) {
         const generation = rapierGenerationRef.current;
-        const initialization = RapierPhysicsSystem.init();
+        try {
+          useGameStore.setState({ rapierLoading: true, rapierInitError: null });
+        } catch {
+          /* ignore */
+        }
+        const initialization = import('./rapier/RapierPhysicsSystem').then(
+          async ({ RapierPhysicsSystem }) => {
+            rapierSystemRef.current = RapierPhysicsSystem;
+            return RapierPhysicsSystem.init();
+          }
+        );
         rapierInitRef.current = initialization;
         initialization
           .then((w) => {
@@ -115,12 +130,28 @@ export function FrameManager() {
               generation !== rapierGenerationRef.current ||
               !useGameStore.getState().useRapierPhysics
             ) {
-              if (RapierPhysicsSystem.getWorld() === w) RapierPhysicsSystem.destroy();
+              if (rapierSystemRef.current?.getWorld() === w) {
+                rapierSystemRef.current.destroy();
+              }
+              try {
+                useGameStore.setState({ rapierLoading: false });
+              } catch {
+                /* ignore */
+              }
               return;
             }
 
             try {
               rapierWorldRef.current = w;
+              try {
+                useGameStore.setState({
+                  rapierActive: true,
+                  rapierLoading: false,
+                  rapierInitError: null,
+                });
+              } catch {
+                /* ignore */
+              }
 
               // FrameManager owns all Rapier brick and ball registration.
               const current = useGameStore.getState();
@@ -146,6 +177,7 @@ export function FrameManager() {
                   useGameStore.setState({
                     useRapierPhysics: false,
                     rapierActive: false,
+                    rapierLoading: false,
                     rapierInitError: (err as Error).message,
                   });
                 } catch {
@@ -154,8 +186,23 @@ export function FrameManager() {
               }
             }
           })
-          .catch(() => {
-            // RapierPhysicsSystem.init handles store state on error
+          .catch((err) => {
+            if (generation === rapierGenerationRef.current) {
+              const current = useGameStore.getState();
+              if (!current.rapierInitError || current.rapierLoading) {
+                try {
+                  useGameStore.setState({
+                    useRapierPhysics: false,
+                    rapierActive: false,
+                    rapierLoading: false,
+                    rapierInitError:
+                      current.rapierInitError ?? (err instanceof Error ? err.message : String(err)),
+                  });
+                } catch {
+                  /* ignore */
+                }
+              }
+            }
           })
           .finally(() => {
             if (rapierInitRef.current === initialization) rapierInitRef.current = null;
@@ -256,7 +303,7 @@ export function FrameManager() {
                 normal[1] * (impulse as number),
                 normal[2] * (impulse as number),
               ];
-              RapierPhysicsSystem.applyImpulse(
+              rapierSystemRef.current?.applyImpulse(
                 e.ballId,
                 impVec as [number, number, number],
                 point as [number, number, number]

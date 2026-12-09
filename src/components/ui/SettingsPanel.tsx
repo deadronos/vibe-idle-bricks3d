@@ -36,6 +36,10 @@ export function SettingsPanel({
   const toggleSetting = useGameStore((state) => state.toggleSetting);
   const setGraphicsQuality = useGameStore((state) => state.setGraphicsQuality);
   const resetGame = useGameStore((state) => state.resetGame);
+  const useRapierPhysics = useGameStore((state) => state.useRapierPhysics ?? false);
+  const rapierActive = useGameStore((state) => state.rapierActive ?? false);
+  const rapierLoading = useGameStore((state) => state.rapierLoading ?? false);
+  const rapierInitError = useGameStore((state) => state.rapierInitError ?? null);
   const modalRef = React.useRef<HTMLDivElement | null>(null);
   const isMountedRef = React.useRef<boolean>(true);
   const [confirmReset, setConfirmReset] = React.useState(false);
@@ -274,6 +278,29 @@ export function SettingsPanel({
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
+          </div>
+
+          <div className="setting-item physics-status" aria-busy={rapierLoading}>
+            <div>
+              <strong>Physics Engine</strong>
+            </div>
+            {rapierInitError ? (
+              <p className="physics-feedback error" role="alert">
+                Rapier physics failed to load: {rapierInitError}. Using fallback physics.
+              </p>
+            ) : rapierLoading || (useRapierPhysics && !rapierActive) ? (
+              <p className="physics-feedback loading" role="status">
+                Loading Rapier physics engine…
+              </p>
+            ) : rapierActive ? (
+              <p className="physics-feedback active" role="status">
+                Rapier 3D physics active.
+              </p>
+            ) : (
+              <p className="physics-feedback idle" role="status">
+                Standard physics active (Rapier disabled).
+              </p>
+            )}
           </div>
 
           <div className="setting-item sab-status" aria-busy={sabBusy}>
